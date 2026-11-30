@@ -1,0 +1,1876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Megatron-LM 与 verl 初学者导读</title>
+<style>
+  :root {
+    --ink: #1c1915;
+    --muted: #5c564c;
+    --line: #d9d1c3;
+    --paper: #f6f3ec;
+    --card: #fffdf8;
+    --teal: #0e6e6a;
+    --teal-soft: #e5f3f1;
+    --amber: #8a5a12;
+    --amber-soft: #f8efdc;
+    --red: #8d2f2f;
+    --red-soft: #f8e8e4;
+    --code: #2a2622;
+    --shadow: 0 0 0 1px var(--line);
+    --sans: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Segoe UI", sans-serif;
+    --serif: "Iowan Old Style", Palatino, "Songti SC", "Noto Serif SC", Georgia, serif;
+    --mono: "IBM Plex Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 18px;
+    line-height: 1.65;
+  }
+  a { color: var(--teal); }
+  code, .mono { font-family: var(--mono); font-size: 0.82em; overflow-wrap: anywhere; }
+  .layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+  nav.toc {
+    position: sticky; top: 0; height: 100vh; overflow: auto;
+    padding: 28px 18px; border-right: 1px solid var(--line); background: #efeae1;
+    font-family: var(--sans); font-size: 13px;
+  }
+  nav.toc strong { display: block; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+  nav.toc a { display: block; color: var(--ink); text-decoration: none; padding: 5px 0; border-left: 2px solid transparent; padding-left: 10px; }
+  nav.toc a:hover, nav.toc a:focus { border-left-color: var(--teal); color: var(--teal); }
+  main { padding: 36px 48px 80px; max-width: 1080px; min-width: 0; width: 100%; }
+  h1 { font-weight: 500; font-size: 42px; line-height: 1.15; margin: 0 0 12px; }
+  h2 { font-weight: 500; font-size: 28px; margin: 56px 0 12px; padding-top: 8px; }
+  h3 { font-family: var(--sans); font-weight: 600; font-size: 16px; margin: 28px 0 8px; }
+  p { margin: 0 0 14px; }
+  .lede { font-size: 20px; max-width: 42em; }
+  .banner {
+    background: var(--amber-soft); border: 1px solid #e2c98a; padding: 14px 16px; margin: 18px 0 8px;
+    font-family: var(--sans); font-size: 14.5px;
+  }
+  .cite {
+    display: block; margin: 6px 0 14px; color: var(--muted);
+    font-family: var(--mono); font-size: 12px; line-height: 1.45;
+  }
+  .tag {
+    display: inline-block; font-family: var(--sans); font-size: 11px; letter-spacing: 0.04em;
+    padding: 2px 7px; border-radius: 99px; background: var(--teal-soft); color: var(--teal); margin-right: 6px;
+  }
+  .tag.warn { background: var(--amber-soft); color: var(--amber); }
+  .tag.stop { background: var(--red-soft); color: var(--red); }
+  table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: 14px; margin: 8px 0 6px; background: var(--card); }
+  th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px 10px; vertical-align: top; }
+  th { font-weight: 600; background: #f3efe6; }
+  ul, ol { margin: 0 0 14px; padding-left: 1.2em; }
+  li { margin: 4px 0; }
+  details { background: var(--card); box-shadow: var(--shadow); margin: 8px 0; padding: 8px 14px; }
+  summary { cursor: pointer; font-family: var(--sans); font-weight: 600; font-size: 15px; }
+  pre {
+    background: #231f1b; color: #f4efe6; padding: 14px 16px; overflow: auto;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.5; max-width: 100%;
+  }
+  .player {
+    background: var(--card); box-shadow: var(--shadow); padding: 16px; margin: 16px 0 8px;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-family: var(--sans); }
+  button, .btn {
+    font-family: var(--sans); font-size: 14px; background: var(--ink); color: #f6f3ec;
+    border: 0; padding: 8px 12px; cursor: pointer;
+  }
+  button.ghost { background: transparent; color: var(--ink); box-shadow: var(--shadow); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { flex: 1; min-width: 120px; height: 6px; background: #e7e0d4; }
+  .progress > span { display: block; height: 100%; background: var(--teal); width: 0; }
+  .stage { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; margin-top: 14px; }
+  .visual { min-height: 280px; background: #f3efe6; padding: 14px; position: relative; overflow: hidden; }
+  .finding h3 { margin-top: 0; }
+  .chain { display: flex; flex-direction: column; gap: 6px; }
+  .node {
+    font-family: var(--sans); font-size: 13px; background: white; padding: 7px 10px;
+    border-left: 3px solid #cfc6b8; opacity: 0.45;
+  }
+  .node.on { opacity: 1; border-left-color: var(--teal); background: var(--teal-soft); }
+  .node small { display: block; color: var(--muted); }
+  .grid {
+    display: grid; gap: 4px; margin-top: 8px;
+  }
+  .cell {
+    font-family: var(--mono); font-size: 11px; background: white; min-height: 36px;
+    display: flex; align-items: center; justify-content: center; text-align: center; padding: 2px;
+  }
+  .cell.hot { background: var(--teal); color: white; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font-family: var(--sans); font-size: 13px; background: white; padding: 8px 10px; min-width: 140px;
+    border-top: 3px solid #cfc6b8;
+  }
+  .chip.on { border-top-color: var(--teal); background: var(--teal-soft); }
+  .arrow { align-self: center; color: var(--muted); font-family: var(--sans); }
+  label.field { font-family: var(--sans); font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+  input[type="number"] { font-family: var(--mono); width: 88px; padding: 6px; border: 1px solid var(--line); background: white; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 8px; }
+  .check { font-family: var(--sans); font-size: 14.5px; }
+  .check label { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
+  .src { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .two > *, .stage > * { min-width: 0; }
+  .box { background: var(--card); box-shadow: var(--shadow); padding: 12px 14px; min-width: 0; }
+  .box h3 { margin-top: 0; }
+  .pulse { animation: rise 0.45s ease; }
+  .analogy { background: var(--card); box-shadow: var(--shadow); padding: 12px 14px; margin: 12px 0; font-family: var(--sans); font-size: 15px; }
+  .analogy strong { color: var(--teal); }
+  .drill-host { margin: 8px 0 28px; }
+  .drill { background: #f3efe6; padding: 14px 14px 6px; box-shadow: var(--shadow); }
+  .drill h3 { margin: 0 0 8px; }
+  .q { background: var(--card); padding: 12px 14px; margin: 0 0 10px; box-shadow: var(--shadow); }
+  .q p { font-family: var(--sans); font-size: 15px; }
+  .q textarea {
+    width: 100%; min-height: 88px; font-family: var(--sans); font-size: 14px;
+    border: 1px solid var(--line); background: #fff; padding: 8px; margin: 6px 0;
+  }
+  .layer { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+  .layer[hidden] { display: none; }
+  .answer { font-family: var(--sans); font-size: 14.5px; background: var(--teal-soft); padding: 10px 12px; margin-top: 8px; }
+  .answer p { margin-bottom: 8px; }
+  .gap { background: white; padding: 8px 10px; margin-top: 6px; }
+  .evidence {
+    display: inline-block; margin: 0 5px 0 0; padding: 1px 5px;
+    border: 1px solid var(--line); font-family: var(--mono); font-size: 10px;
+    color: var(--muted); background: #fff;
+  }
+  .trace {
+    background: var(--card); box-shadow: var(--shadow); padding: 14px;
+    margin: 14px 0; min-width: 0;
+  }
+  .trace-rail {
+    display: grid; grid-template-columns: repeat(var(--trace-count), minmax(78px, 1fr));
+    gap: 5px; overflow-x: auto; padding: 4px 0 10px;
+  }
+  .trace-step {
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    min-height: 66px; padding: 7px; font-family: var(--sans); font-size: 12px;
+    text-align: left; position: relative;
+  }
+  .trace-step::after {
+    content: "→"; position: absolute; right: -8px; top: 24px;
+    color: var(--muted); z-index: 2;
+  }
+  .trace-step:last-child::after { content: ""; }
+  .trace-step.active { background: var(--teal-soft); border-color: var(--teal); }
+  .trace-step.past { border-color: #8eb9b5; }
+  .trace-detail {
+    min-height: 118px; padding: 10px 12px; background: #f3efe6;
+    font-family: var(--sans); font-size: 14px;
+  }
+  .trace-detail h3 { margin: 0 0 5px; }
+  .trace-token {
+    display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--teal); margin-right: 6px; vertical-align: -1px;
+    animation: token-in 0.45s ease;
+  }
+  .diagram {
+    width: 100%; height: auto; max-height: 390px; background: var(--card);
+    box-shadow: var(--shadow); margin: 12px 0;
+  }
+  .diagram text { font-family: var(--sans); fill: var(--ink); }
+  .diagram .lane { fill: #f3efe6; stroke: var(--line); }
+  .diagram .unit { fill: #fff; stroke: var(--line); }
+  .diagram .accent { fill: var(--teal-soft); stroke: var(--teal); }
+  .diagram .wire { stroke: var(--muted); stroke-width: 1.3; fill: none; marker-end: url(#arrowhead); }
+  .field-life { white-space: nowrap; }
+  .roadmap { counter-reset: phase; }
+  .roadmap > li { margin-bottom: 10px; }
+  .roadmap > li::marker { font-family: var(--mono); color: var(--teal); }
+  @keyframes token-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .pulse, .trace-token { animation: none; }
+    html { scroll-behavior: auto; }
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.toc { position: relative; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    main { padding: 24px 16px 64px; }
+    h1 { font-size: 32px; }
+    .stage, .two { grid-template-columns: 1fr; }
+    .trace-rail { grid-template-columns: repeat(var(--trace-count), 120px); }
+    table { display: block; overflow-x: auto; max-width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" aria-label="目录">
+  <strong>导读</strong>
+  <a href="#how">怎么用这一页</a>
+  <a href="#method">复述与追问</a>
+  <a href="#scope">版本与证据边界</a>
+  <a href="#primer">训练与 GPU 常识</a>
+  <a href="#goals">两个项目各自做什么</a>
+  <a href="#tour">分析过程</a>
+  <a href="#tree">目录</a>
+  <a href="#mcore-run">Megatron 怎么跑起来</a>
+  <a href="#mcore-data">Megatron 数据流</a>
+  <a href="#model">模型怎么搭</a>
+  <a href="#inside-layer">Transformer 与 MoE</a>
+  <a href="#parallel">并行怎么切 GPU</a>
+  <a href="#step">一次 iteration</a>
+  <a href="#checkpoint">Checkpoint 与推理</a>
+  <a href="#classes">关键类与函数</a>
+  <a href="#env">环境与依赖</a>
+  <a href="#verl-goal">verl 的骨架</a>
+  <a href="#verl-roles">角色与资源</a>
+  <a href="#verl-data">verl 数据闭环</a>
+  <a href="#ppo">一次 PPO step</a>
+  <a href="#bridge">verl 怎样调用 Megatron</a>
+  <a href="#roadmap">学习路线</a>
+  <a href="#checklist">阅读清单</a>
+  <a href="#sources">出处索引</a>
+</nav>
+<main>
+  <p><span class="tag">本地工作区</span><span class="tag warn">两套代码不是同一版本</span></p>
+  <h1>Megatron-LM 与 verl：按源码走一遍</h1>
+  <p class="lede">这一页按本地仓库里的文件、函数和文档章节，把两个项目的目标、目录、调用链和训练步骤摊开。播放器里的每一步都对应一处可以打开的出处。背景知识单独放在「训练与 GPU 常识」，并标明是公开资料，不是仓库里的句子。</p>
+  <p class="cite">整理日期：2026-11-17。Megatron-LM 版本号取自 megatron/core/package_info.py 的 MAJOR/MINOR/PATCH = 0/21/0。verl 版本号取自 verl/version/version 的文本 0.10.0.dev。verl 安装 Megatron 时锁定的标签见 verl/pyproject.toml 的 [tool.uv.sources]：tag = "core_v0.19.2"。</p>
+
+  <section id="how">
+    <h2>怎么用这一页</h2>
+    <ol>
+      <li>先读下一节的版本差异。旁边打开的 Megatron-LM 树比 verl 锁定的 Megatron 新，不能把 0.21 的新接口当成 verl 运行时一定存在。</li>
+      <li>用「分析过程」播放器按顺序看结论。需要停下来时打开出处里的函数。</li>
+      <li>并行一节的格子是按文档公式画的示意，用来看 TP、PP、CP、EP、DP 怎样相乘，不是某次任务的实测拓扑。</li>
+      <li>最后一节的清单存在这台浏览器的 localStorage，键名是 <code>mcore-verl-guide-v1</code>。习题草稿键名是 <code>mcore-verl-notes-v1</code>。</li>
+    </ol>
+  </section>
+
+  <section id="method">
+    <h2>复述与追问</h2>
+    <p>每一章末尾有一组习题。先写，再打开答案。答案不是用来对关键词的。</p>
+    <div class="two">
+      <article class="box">
+        <h3>费曼式复述</h3>
+        <p>用你会对同事说的话写出概念，不抄类名清单。写完后对照「缺口检查」：缺了哪一句，就回到那一节的出处，而不是把答案再背一遍。</p>
+      </article>
+      <article class="box">
+        <h3>苏格拉底式追问</h3>
+        <p>一次只打开一问。下一问要用你刚得出的事实，不能跳回去猜作者意图。参考答案按问号逐层写，并说明哪一种跳步是常见误区。</p>
+      </article>
+    </div>
+    <p>难度在每组内部上升：第一题只要求讲清一个对象，第二题要求从现象推回代码分支，第三题把两个仓库放在一起。比喻框只帮助想象，技术结论仍以出处为准。</p>
+    <div class="drill-host" data-drills="method"></div>
+  </section>
+
+  <section id="scope">
+    <h2>版本与证据边界</h2>
+    <div class="banner">
+      <strong>先记住这一句：</strong>讲解 Megatron 内部时，以本地 <code>Megatron-LM</code> 树为准；讲解 verl 怎样调用时，以本地 <code>verl</code> 源码里的 import 和函数调用为准。verl 的锁文件指向 Megatron Core <code>core_v0.19.2</code>，本地 Megatron 树的 <code>package_info.py</code> 写的是 0.21.0。README 徽章写的是 release 0.19.0。三处数字不要混成一个版本。
+    </div>
+    <table>
+      <thead><tr><th>事实</th><th>本地出处</th></tr></thead>
+      <tbody>
+        <tr><td>Megatron Core 包版本 0.21.0</td><td><code>megatron/core/package_info.py</code>：<code>MAJOR = 0</code>，<code>MINOR = 21</code>，<code>PATCH = 0</code></td></tr>
+        <tr><td>README 徽章写 release 0.19.0</td><td><code>README.md</code> 顶部 version 徽章，链接到 GitHub releases</td></tr>
+        <tr><td>仓库同时包含 Megatron-LM 与 Megatron Core</td><td><code>README.md</code>「About」；<code>docs/get-started/overview.md</code>「Overview」</td></tr>
+        <tr><td>verl 是 HybridFlow 的开源实现</td><td><code>verl/README.md</code> 标题下正文，论文链接 arXiv:2409.19256</td></tr>
+        <tr><td>verl 当前版本字符串 0.10.0.dev</td><td><code>verl/version/version</code></td></tr>
+        <tr><td>verl 的 megatron extra 从 git 标签安装 Megatron</td><td><code>verl/pyproject.toml</code> <code>[tool.uv.sources]</code>：<code>megatron-core = { git = "https://github.com/NVIDIA/Megatron-LM.git", tag = "core_v0.19.2" }</code>；同文件 <code>[[tool.uv.dependency-metadata]]</code> 写 <code>version = "0.19.2"</code></td></tr>
+        <tr><td>主线 PPO 只用 V1 trainer</td><td><code>verl/README.md</code> News：2026/11「Mainline PPO training now uses V1 exclusively; the V0 trainer has been removed.」入口 <code>verl/trainer/main_ppo.py</code> 的 <code>run_ppo(..., task_runner_class=TaskRunnerV1)</code></td></tr>
+      </tbody>
+    </table>
+    <p>本页没有运行训练，也没有改任何训练代码。格子动画、流水线箭头只复述文档里的公式和函数名，不表示某块 GPU 上的计时。</p>
+    <div class="analogy"><strong>画面。</strong>三个版本号像三张不同日期的地图。0.21 的街道（例如 GPTModel 弃用警告）可能在 verl 锁定的 0.19.2 地图上还不存在。读 verl 时拿 verl 的 import 当路标，读 Megatron 内部时拿本地树当路标。</div>
+    <div class="drill-host" data-drills="scope"></div>
+  </section>
+
+  <section id="primer">
+    <h2>训练与 GPU 常识</h2>
+    <p><span class="tag warn">背景</span>下面几段解释后面会反复出现的词。它们来自公开资料，用来读代码，不是这两个仓库的测量结果。</p>
+    <h3>一块 GPU 在算什么</h3>
+    <p>CUDA 把计算写成在大量线程上执行的核函数。线程组成 block，block 组成 grid。深度学习里看到的矩阵乘，最终会落到 GPU 上的这类核函数，以及 cuBLAS、cuDNN 之类的库。主机（CPU）负责启动核函数、准备显存里的张量；真正的乘加发生在设备上。</p>
+    <p class="cite">背景：NVIDIA CUDA C++ Programming Guide, “Programming Model”。https://docs.nvidia.com/cuda/cuda-c-programming-guide/ ；Kirk、Hwu《Programming Massively Parallel Processors》对 thread / block / grid 有教材级说明。</p>
+    <h3>一张卡放不下时</h3>
+    <p>PyTorch 的分布式包用 process group 把多个进程收成一个通信域。NCCL 是 NVIDIA GPU 上常用的集合通信库，提供 all-reduce、all-gather、reduce-scatter、broadcast 等。数据并行把不同样本分到不同卡，再把梯度做 all-reduce。模型并行则把同一层或不同层切开。</p>
+    <p class="cite">背景：PyTorch Distributed Overview，https://docs.pytorch.org/docs/stable/distributed.html ；NVIDIA NCCL User Guide, Overview，https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/overview.html</p>
+    <h3>Transformer 的一层</h3>
+    <p>原始 Transformer 的一层是自注意力加上前馈网络，外面有残差和归一化。语言模型预训练常用下一个 token 的交叉熵。Megatron 论文把一层里的矩阵按列或按行切到多张 GPU 上，这就是后面代码里的 ColumnParallelLinear / RowParallelLinear。</p>
+    <p class="cite">背景：Vaswani 等, Attention Is All You Need, arXiv:1706.03762。Megatron-LM 论文：Shoeybi 等, arXiv:1909.08053，仓库 README「Citation」给出了 BibTeX。列并行 / 行并行在本地代码里的定义见 megatron/core/tensor_parallel/layers.py 的类文档字符串。</p>
+    <h3>PPO 在这一页里指什么</h3>
+    <p>PPO 用旧策略采样轨迹，再用截断的概率比去更新策略，避免一次更新走得太远。verl 的训练器在采样之后还要算 log prob、优势和 actor 更新。GRPO 是 verl 支持的另一种优势估计，名字出现在算法枚举里。这些算法的数学定义以论文为准；本页只追踪仓库里哪一个函数被哪一个训练器调用。</p>
+    <p class="cite">背景：Schulman 等, Proximal Policy Optimization Algorithms, arXiv:1707.06347。GRPO 的公开论文之一是 Shao 等, DeepSeekMath, arXiv:2402.03300。仓库内的名字见 verl/trainer/ppo/core_algos.py 的 AdvantageEstimator 与 verl/README.md「Key Features」。</p>
+    <h3>和后面代码对得上的三个词</h3>
+    <ul>
+      <li><strong>进程组</strong>是「这几张卡互相说话」的名单。Megatron 旧路径把名单放在 <code>parallel_state</code> 的全局变量里；新路径把名单放进 <code>ProcessGroupCollection</code> 再传下去。</li>
+      <li><strong>微批次</strong>是一次前向吃进去的一小叠样本。用户指南的 70B 例子同时写下 <code>--micro-batch-size 1</code> 和 <code>--global-batch-size 512</code>。<code>train_step</code> 用 <code>get_num_microbatches()</code> 决定这一轮要跑多少次前向。全局 batch 与微批次的精确换算在仓库的 microbatch calculator 里，本页没有打开那个函数，所以不写公式。</li>
+      <li><strong>集合通信</strong>是多张卡对同一块数据做的集体操作。列并行的类文档写：需要完整输出时做 all-gather。数据并行的梯度汇总是另一类集体操作，背景见上一节的 NCCL 文档。</li>
+    </ul>
+    <p class="cite">parallel_state.py 文件头；process_groups_config.py 的 ProcessGroupCollection。parallelism-guide.md「Example: LLaMA-3 70B on 64 GPUs」中的 micro-batch-size 与 global-batch-size。training.py train_step 调用 get_num_microbatches。layers.py ColumnParallelLinear 文档中的 gather_output。</p>
+    <div class="analogy"><strong>比喻，不是实现。</strong>数据并行像每人拿同一份菜谱、炒不同的一盘菜，最后把火候笔记加总。张量并行像同一盘菜由几个人同时切不同的刀工，中间要传菜。流水线像后厨工位：洗、切、炒不在同一个人手上，盘子要沿工位传递。</div>
+    <div class="drill-host" data-drills="primer"></div>
+  </section>
+
+  <section id="goals">
+    <h2>两个项目各自做什么</h2>
+    <div class="two">
+      <article class="box">
+        <h3>Megatron-LM / Megatron Core</h3>
+        <p>README 把仓库拆成两块。<strong>Megatron Core</strong> 是可组合库：Transformer 积木、TP/PP/DP/EP/CP、混合精度、模型结构。<strong>Megatron-LM</strong> 是带训练脚本的参考例子，文档写明它是进入 Megatron Core 的直接入口。</p>
+        <p class="cite">README.md「About」「Project Structure」。docs/get-started/overview.md「Megatron Core」「Megatron-LM」。</p>
+      </article>
+      <article class="box">
+        <h3>verl</h3>
+        <p>verl 做大模型强化学习后训练。README 写它用 hybrid-controller 编程模型表达 GRPO、PPO 等数据流，并把计算和数据依赖拆开，以便接上 FSDP、Megatron-LM、vLLM、SGLang。3D-HybridEngine 负责训练与生成之间的权重重切分。</p>
+        <p class="cite">verl/README.md 开头三段与 “verl is fast with” 中的 3D-HybridEngine 句。论文：HybridFlow, arXiv:2409.19256，README 给出链接。</p>
+      </article>
+    </div>
+    <p>两者的关系在 verl 侧是「训练后端之一」。verl 的模型引擎文档把后端列成 FSDP 与 MCore，并写明 worker 和 trainer 以 SPMD 方式运行；RL trainer 用 worker 搭 HybridFlow 程序，该文档声明这部分不在 model engine 的范围内。</p>
+    <p class="cite">verl/docs/workers/model_engine.rst「Current Support Matrix」「Class Hierarchy」。该文 Last updated: 09/25/2025，矩阵里 MCore 一行的 Model Definition 写的是 GPTModel。</p>
+    <div class="analogy"><strong>画面。</strong>Megatron 回答「一张大模型怎样切开放进很多 GPU 里做预训练」。verl 回答「采样、打分、更新这几段不同的程序怎样排到 GPU 上，并且在更新之后把新权重交回采样程序」。后者会调用前者，但前者自己的 <code>train_rl.py</code> 并不是后者的训练器。</div>
+    <svg class="diagram" viewBox="0 0 900 360" role="img" aria-labelledby="overview-title overview-desc">
+      <title id="overview-title">Megatron-LM 与 verl 的职责边界</title>
+      <desc id="overview-desc">上半行是 Megatron-LM 预训练路径，下半行是 verl 强化学习闭环；verl 的训练引擎可调用 Megatron Core。</desc>
+      <defs>
+        <marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#5c564c"/></marker>
+      </defs>
+      <rect class="lane" x="15" y="20" width="870" height="135"/>
+      <text x="30" y="45" font-size="14" font-weight="500">Megatron-LM：预训练参考程序</text>
+      <rect class="unit" x="35" y="65" width="135" height="55"/><text x="52" y="87" font-size="12">pretrain_*.py</text><text x="52" y="106" font-size="11">入口与 forward_step</text>
+      <path class="wire" d="M170 92 H205"/>
+      <rect class="unit" x="205" y="65" width="150" height="55"/><text x="220" y="87" font-size="12">megatron/training</text><text x="220" y="106" font-size="11">循环、数据、checkpoint</text>
+      <path class="wire" d="M355 92 H390"/>
+      <rect class="accent" x="390" y="65" width="215" height="55"/><text x="405" y="87" font-size="12">megatron/core</text><text x="405" y="106" font-size="11">模型、并行、优化器、数据积木</text>
+      <path class="wire" d="M605 92 H640"/>
+      <rect class="unit" x="640" y="65" width="205" height="55"/><text x="655" y="87" font-size="12">GPU / NCCL / TE</text><text x="655" y="106" font-size="11">执行核函数与集合通信</text>
+
+      <rect class="lane" x="15" y="180" width="870" height="160"/>
+      <text x="30" y="205" font-size="14" font-weight="500">verl：采样—奖励—更新—权重同步闭环</text>
+      <rect class="unit" x="35" y="225" width="135" height="58"/><text x="51" y="248" font-size="12">main_ppo.py</text><text x="51" y="267" font-size="11">Ray + TaskRunnerV1</text>
+      <path class="wire" d="M170 254 H200"/>
+      <rect class="unit" x="200" y="225" width="145" height="58"/><text x="215" y="248" font-size="12">PPOTrainer</text><text x="215" y="267" font-size="11">九步数据流</text>
+      <path class="wire" d="M345 254 H375"/>
+      <rect class="accent" x="375" y="225" width="155" height="58"/><text x="390" y="248" font-size="12">BaseEngine</text><text x="390" y="267" font-size="11">FSDP / Megatron</text>
+      <path class="wire" d="M530 254 H560"/>
+      <rect class="unit" x="560" y="225" width="130" height="58"/><text x="575" y="248" font-size="12">CheckpointEngine</text><text x="575" y="267" font-size="11">训练权重 → rollout</text>
+      <path class="wire" d="M690 254 H720"/>
+      <rect class="unit" x="720" y="225" width="130" height="58"/><text x="735" y="248" font-size="12">vLLM / SGLang</text><text x="735" y="267" font-size="11">生成轨迹</text>
+      <path class="wire" d="M850 283 C865 320,45 332,45 286"/>
+      <path class="wire" d="M452 225 C452 175,495 160,495 122"/>
+      <text x="468" y="171" font-size="10">MegatronEngine 进入 Core</text>
+    </svg>
+    <p class="cite"><span class="evidence">代码/文档</span>上行依据 README.md「Project Structure」、docs/get-started/overview.md，以及 pretrain_gpt.py → megatron/training/training.py → megatron/core 的 import/call。下行依据 verl/trainer/main_ppo.py、verl/trainer/ppo/v1/trainer_base.py、verl/workers/engine/base.py、verl/checkpoint_engine/base.py 与 verl/README.md「Key Features」。回环箭头表达这些文件中的调用顺序，不代表实测时间比例。</p>
+    <div class="drill-host" data-drills="goals"></div>
+  </section>
+
+  <section id="tour">
+    <h2>分析过程</h2>
+    <p>按播放。画面只切换已经在仓库里核对过的结构；右栏是这一步可以单独记住的结论。</p>
+    <div class="player" id="player">
+      <div class="controls">
+        <button type="button" id="play">播放</button>
+        <button type="button" class="ghost" id="prev">上一步</button>
+        <button type="button" class="ghost" id="next">下一步</button>
+        <div class="progress" aria-hidden="true"><span id="bar"></span></div>
+        <span id="count" class="mono">1 / 8</span>
+      </div>
+      <div class="stage">
+        <div class="visual" id="visual" aria-live="polite"></div>
+        <div class="finding" id="finding"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tree">
+    <h2>目录</h2>
+    <p>Megatron 的公开结构图在 README。下面只列本页后面会走到的路径，避免把 tests 里成千上万的文件假装讲完。</p>
+    <div class="two">
+      <div>
+        <h3>Megatron-LM</h3>
+        <table>
+          <thead><tr><th>路径</th><th>在本页里的角色</th></tr></thead>
+          <tbody>
+            <tr><td><code>pretrain_gpt.py</code></td><td>GPT 预训练 / SFT 入口，<code>forward_step</code> 与 <code>__main__</code></td></tr>
+            <tr><td><code>pretrain_hybrid.py</code></td><td>HybridModel 入口</td></tr>
+            <tr><td><code>train_rl.py</code></td><td>仓库内的 RL 入口，调用同一个 <code>pretrain</code></td></tr>
+            <tr><td><code>gpt_builders.py</code> / <code>hybrid_builders.py</code> / <code>model_provider.py</code></td><td>把参数收成模型对象</td></tr>
+            <tr><td><code>megatron/training/training.py</code></td><td><code>pretrain</code>、<code>get_model</code>、<code>setup_model_and_optimizer</code>、<code>train_step</code>、<code>train</code></td></tr>
+            <tr><td><code>megatron/training/initialize.py</code></td><td><code>initialize_megatron</code></td></tr>
+            <tr><td><code>megatron/core/parallel_state.py</code></td><td>全局进程组。文件头写明该模块正在被弃用</td></tr>
+            <tr><td><code>megatron/core/process_groups_config.py</code></td><td><code>ProcessGroupCollection</code></td></tr>
+            <tr><td><code>megatron/core/pipeline_parallel/schedules.py</code></td><td>选择并执行 forward/backward 调度</td></tr>
+            <tr><td><code>megatron/core/tensor_parallel/layers.py</code></td><td>词表、列、行并行层</td></tr>
+            <tr><td><code>megatron/core/models/gpt/gpt_model.py</code></td><td><code>GPTModel</code></td></tr>
+            <tr><td><code>megatron/core/models/hybrid/hybrid_model.py</code></td><td><code>HybridModel</code></td></tr>
+            <tr><td><code>megatron/core/transformer/spec_utils.py</code></td><td><code>ModuleSpec</code> 与 <code>build_module</code></td></tr>
+            <tr><td><code>megatron/core/distributed/</code></td><td>DDP 与 Megatron-FSDP 工厂</td></tr>
+            <tr><td><code>megatron/core/optimizer/distrib_optimizer.py</code></td><td><code>DistributedOptimizer</code></td></tr>
+            <tr><td><code>docs/user-guide/parallelism-guide.md</code></td><td>并行策略与 GPU 数量公式</td></tr>
+            <tr><td><code>docs/get-started/quickstart.md</code></td><td>最小训练例子与数据预处理命令</td></tr>
+            <tr><td><code>docker/.ngc_version.dev</code></td><td>开发镜像基座标签</td></tr>
+            <tr><td><code>pyproject.toml</code></td><td>包名、Python 与 torch 下限、可选依赖组</td></tr>
+          </tbody>
+        </table>
+        <p class="cite">顶层分块与 README「Project Structure」一致：megatron/core、megatron/training、megatron/post_training、examples。pretrain_hybrid.py、train_rl.py、gpt_builders.py 是在仓库根目录读到的文件，README 的树状图没有把每一个入口脚本列出来。</p>
+      </div>
+      <div>
+        <h3>verl</h3>
+        <table>
+          <thead><tr><th>路径</th><th>在本页里的角色</th></tr></thead>
+          <tbody>
+            <tr><td><code>verl/trainer/main_ppo.py</code></td><td>Hydra 入口，拉起 Ray 与 <code>TaskRunnerV1</code></td></tr>
+            <tr><td><code>verl/trainer/ppo/v1/trainer_base.py</code></td><td><code>PPOTrainer</code>、<code>fit</code>、<code>step</code>、<code>_step_once</code></td></tr>
+            <tr><td><code>verl/trainer/ppo/v1/trainer_sync.py</code></td><td>同步、同卡放置</td></tr>
+            <tr><td><code>verl/trainer/ppo/v1/trainer_colocate_async.py</code></td><td>同卡、允许 partial rollout</td></tr>
+            <tr><td><code>verl/trainer/ppo/v1/trainer_separate_async.py</code></td><td>训练与 rollout 分开</td></tr>
+            <tr><td><code>verl/trainer/ppo/v1/agent_loop_tq.py</code></td><td>把生成结果写入 TransferQueue</td></tr>
+            <tr><td><code>verl/trainer/ppo/core_algos.py</code></td><td>优势估计与 policy loss 注册表</td></tr>
+            <tr><td><code>verl/protocol.py</code></td><td><code>DataProto</code></td></tr>
+            <tr><td><code>verl/single_controller/</code></td><td><code>WorkerGroup</code> 与 <code>@register</code></td></tr>
+            <tr><td><code>verl/workers/engine/base.py</code></td><td><code>BaseEngine</code></td></tr>
+            <tr><td><code>verl/workers/engine/megatron/transformer_impl.py</code></td><td><code>MegatronEngine</code></td></tr>
+            <tr><td><code>verl/workers/engine_workers.py</code></td><td><code>TrainingWorker</code>、<code>ActorRolloutRefWorker</code></td></tr>
+            <tr><td><code>verl/checkpoint_engine/</code></td><td>训练权重到推理引擎的同步</td></tr>
+            <tr><td><code>verl/trainer/config/ppo_trainer.yaml</code></td><td>PPO 默认 Hydra 配置</td></tr>
+            <tr><td><code>examples/ppo_trainer/run_qwen3_8b_fsdp.sh</code></td><td>FSDP + vLLM 的 PPO 启动脚本</td></tr>
+            <tr><td><code>examples/grpo_trainer/run_qwen3_30b_a3b_megatron.sh</code></td><td>Megatron 后端的 GRPO 启动脚本</td></tr>
+          </tbody>
+        </table>
+        <p class="cite">目录来自本地 verl 树中实际读过的文件。README「Getting Started」指向 readthedocs 的 Installation、Quickstart、PPO、GRPO 与 PPO Example Architecture。</p>
+      </div>
+    </div>
+    <p>找文件时先问「这是库、入口脚本，还是把库接进另一个系统的适配层」。Megatron 的库在 <code>megatron/core</code>，入口在仓库根的 <code>pretrain_*.py</code>。verl 的编排在 <code>verl/trainer</code>，对 Megatron 的适配在 <code>verl/workers/engine/megatron</code>，不在 Megatron 仓库里。</p>
+    <div class="drill-host" data-drills="tree"></div>
+  </section>
+
+  <section id="mcore-run">
+    <h2>Megatron 怎么跑起来</h2>
+    <p>GPT 入口的 <code>__main__</code> 做完参数解析后，把一个配置容器交给 <code>pretrain</code>。<code>pretrain</code> 的文档字符串把顺序写成四步：初始化、搭建模型与优化器、取数据集、用 <code>forward_step_func</code> 训练。</p>
+    <div class="chain" id="static-chain"></div>
+    <p class="cite">pretrain_gpt.py <code>if __name__ == "__main__"</code>（文件内约 470–510 行）：<code>parse_and_validate_args</code>、<code>gpt_config_from_args</code>、<code>pretrain_cfg_container_from_args</code>、<code>set_run_config</code>、<code>pretrain(...)</code>。megatron/training/training.py <code>pretrain</code> 文档字符串（约 1352–1358 行）列出 1–4 步。调用点：<code>initialize_megatron</code> 约 1444 行，<code>setup_model_and_optimizer</code> 约 1731 行，<code>build_train_valid_test_data_iterators</code> 约 1759 行之后，<code>train(...)</code> 约 1881 行。</p>
+    <h3>initialize_megatron 实际打开了什么</h3>
+    <p>函数要求 CUDA，除非 <code>allow_no_cuda</code>。它调用 <code>cfg.finalize()</code>，再 <code>initialize_runtime_services</code>，训练模式下还会初始化 rerun state machine、可选的持久化 checkpoint worker。随后 <code>_initialize_distributed</code> 建立进程组，并按配置设随机种子。文档字符串写明：<code>training=True</code> 会在共享的分布式与 RNG 设置之外，再打开训练用的 rerun、checkpoint worker、autoresume 和数据集编译。</p>
+    <p class="cite">megatron/training/initialize.py <code>initialize_megatron</code>，约 63–96 行的文档字符串，以及函数体内 <code>assert torch.cuda.is_available()</code>、<code>cfg.finalize()</code>、<code>initialize_runtime_services</code>、<code>finish_mpu_init</code>。</p>
+    <h3>最小可运行例子与正式数据</h3>
+    <p>快速开始文档先建议用两张 GPU 跑 mock 数据，确认环境，再给出一条八卡 LLaMA-3 8B FP8 脚本。自己的语料要先变成 <code>.bin</code> / <code>.idx</code>。</p>
+    <pre>torchrun --nproc_per_node=2 examples/run_simple_mcore_train_loop.py
+
+python tools/preprocess_data.py \
+    --input data.jsonl \
+    --output-prefix processed_data \
+    --tokenizer-type HuggingFaceTokenizer \
+    --tokenizer-model /path/to/tokenizer.model \
+    --workers 8 \
+    --append-eod</pre>
+    <p class="cite">docs/get-started/quickstart.md「Minimal Training Example」「LLaMA-3 Training Example」「Data Preparation」。最小循环的实现是 examples/run_simple_mcore_train_loop.py：<code>initialize_distributed</code> 调 <code>torch.distributed.init_process_group(backend="nccl")</code> 和 <code>parallel_state.initialize_model_parallel</code>；<code>model_provider</code> 用 <code>get_gpt_layer_local_spec()</code> 建一个 2 层的 <code>GPTModel</code>；数据用 <code>MockGPTDataset</code>。</p>
+    <h3>仓库里的 RL 入口是另一条脚本</h3>
+    <p><code>train_rl.py</code> 同样调用 <code>megatron.training.pretrain</code>。它从 <code>megatron.rl.rl_utils</code> 导入 <code>calculate_grpo_loss</code>、<code>evaluate_rollouts</code>、<code>get_logprobs</code>。文件里的 <code>loss_func</code> 接收 <code>kl_term</code>、<code>ratios</code>、<code>entropy_term</code> 和上下截断掩码。这是 Megatron 自己的 RL 脚本，不是 verl 的 Ray trainer。</p>
+    <p class="cite">train_rl.py 顶部 import，以及 <code>loss_func</code> 的文档字符串（约 93–120 行）。</p>
+    <h3>中间的流水线阶段不自己读数据集</h3>
+    <p><code>pretrain_gpt.py</code> 的 <code>get_batch</code> 在「不是第一段也不是最后一段流水线、这一 rank 也不承担 MTP、也没有 cu_seqlens」时，直接返回一串 <code>None</code>，不调用 <code>next(data_iterator)</code>。只有张量并行 rank 0 才会从迭代器取 batch，再广播到同一 TP 组。可以把它想成：菜谱只在流水线的头尾工位上，中间工位加工从上一段传下来的激活。</p>
+    <p class="cite">pretrain_gpt.py <code>get_batch</code>：<code>is_first_or_last_pipeline_stage</code> 判断约 150–155 行；<code>if tp_rank == 0: batch = next(data_iterator)</code> 约 157–159 行；随后 <code>get_batch_on_this_tp_rank</code>。</p>
+    <div class="drill-host" data-drills="mcore-run"></div>
+  </section>
+
+  <section id="mcore-data">
+    <h2>Megatron 数据流：从 JSONL 到 GPU batch</h2>
+    <p>这一条链分成两段。离线阶段把文本变成磁盘上的 <code>.bin/.idx</code>；训练阶段把索引样本变成张量，再按 DP、TP、CP 的职责送到当前 rank。把两段混成「DataLoader 读 JSONL」会误读代码：训练时最低层已经是 <code>IndexedDataset</code>。</p>
+
+    <div class="trace" data-trace="mcoreData">
+      <div class="controls">
+        <button type="button" data-action="trace-play">播放数据流</button>
+        <button type="button" class="ghost" data-action="trace-prev">上一步</button>
+        <button type="button" class="ghost" data-action="trace-next">下一步</button>
+        <span class="mono" data-role="trace-count"></span>
+      </div>
+      <div class="trace-rail" data-role="trace-rail"></div>
+      <div class="trace-detail" data-role="trace-detail" aria-live="polite"></div>
+    </div>
+
+    <h3>离线：文本变成二进制索引</h3>
+    <ol>
+      <li><code>Encoder.encode</code> 解析 JSON 行，按 <code>json_keys</code> 取文本，用 tokenizer 变成 token id；<code>--append-eod</code> 时在文档末尾加 EOD。</li>
+      <li><code>tools/preprocess_data.py</code> 的主流程把 token id 交给 <code>IndexedDatasetBuilder</code>，最终写出 <code>.bin</code> 数据文件和 <code>.idx</code> 元数据文件。</li>
+      <li><code>IndexedDataset</code> 是 Core 最低层的数据接口。数据文档明确写：高层数据集开始构建之前，这两个文件应该已经存在。</li>
+    </ol>
+    <p class="cite"><span class="evidence">代码</span>tools/preprocess_data.py <code>Encoder.split</code>/<code>Encoder.encode</code>（约 76–108 行）与主流程中 <code>IndexedDatasetBuilder.finalize</code>。<span class="evidence">文档</span>megatron/core/datasets/readme.md「Data pre-processing」「IndexedDataset」：<code>.bin</code> 存数据，<code>.idx</code> 存数据集、文档和序列元数据。docs/get-started/quickstart.md「Data Preparation」。</p>
+
+    <h3>训练：三层 dataset 把磁盘样本变成 GPT 样本</h3>
+    <table>
+      <thead><tr><th>层</th><th>它做什么</th><th>直接证据</th></tr></thead>
+      <tbody>
+        <tr><td><code>IndexedDataset</code></td><td>按序列访问二进制 token 与索引元数据</td><td><code>indexed_dataset.py: IndexedDataset</code> 类文档；<code>GPTDataset.build_low_level_dataset</code> 返回它</td></tr>
+        <tr><td><code>GPTDataset</code></td><td>建立 document/sample/shuffle 三类索引；<code>__getitem__</code> 做移位标签与 mask</td><td><code>gpt_dataset.py: GPTDataset.__init__</code>、<code>__getitem__</code></td></tr>
+        <tr><td><code>BlendedDataset</code></td><td>只有多个数据分布需要混合时才必要</td><td><code>megatron/core/datasets/readme.md</code>「BlendedDataset」</td></tr>
+        <tr><td><code>BlendedMegatronDatasetBuilder</code></td><td>建立 train/valid/test 的高层接口；所有 rank 都应尝试调用</td><td>同文「BlendedMegatronDatasetBuilder」；<code>providers.py: build_gpt_datasets</code></td></tr>
+      </tbody>
+    </table>
+    <p><code>GPTDataset.__getitem__</code> 的核心不是「返回一段文本」，而是返回训练需要的结构：<code>tokens</code>、右移一位的 <code>labels</code>、<code>attention_mask</code>、<code>loss_mask</code> 和 <code>position_ids</code>。padding token 的 loss mask 被置零，token/label 中的 pad id 再改为 0，避免嵌入查表越界。</p>
+    <p class="cite"><span class="evidence">代码</span>megatron/core/datasets/gpt_dataset.py <code>__getitem__</code>：约 282–340 行。<code>add_extra_token_to_sequence</code> 为真时使用 <code>tokens=text[:-1]</code>、<code>labels=text[1:]</code>；之后调用 <code>_get_ltor_masks_and_position_ids</code>。</p>
+
+    <h3>分布式：谁读样本，谁接收广播</h3>
+    <ol>
+      <li><code>MegatronPretrainingSampler</code> 累积 <code>micro_batch_size × data_parallel_size</code> 个索引，再按 DP rank 取一段连续索引。</li>
+      <li><code>is_dataset_built_on_rank_explicit</code> 规定：只有 TP rank 0 真正构建；常规数据集在 PP 首段、末段和 MTP rank 上构建，序列打包调度器则每个 PP stage 都构建。</li>
+      <li><code>pretrain_gpt.get_batch</code> 只有 TP rank 0 执行 <code>next(data_iterator)</code>，随后 <code>get_batch_on_this_tp_rank</code> 广播；再由 <code>get_batch_on_this_cp_rank</code> 做 CP 切分。</li>
+    </ol>
+    <p class="cite"><span class="evidence">代码</span>megatron/training/datasets/data_samplers.py <code>MegatronPretrainingSampler.get_start_end_idx</code>/<code>__iter__</code>。megatron/training/datasets/providers.py <code>is_dataset_built_on_rank_explicit</code> 与 <code>build_gpt_datasets</code>。pretrain_gpt.py <code>get_batch</code>；TP/CP helper 定义在 megatron/core/utils.py 的 <code>get_batch_on_this_tp_rank</code> 与 <code>get_batch_on_this_cp_rank</code>。</p>
+
+    <div class="analogy"><strong>画面。</strong><code>.bin</code> 是装 token 的货仓，<code>.idx</code> 是货位表。<code>GPTDataset</code> 把货物切成「输入—下一 token 标签」订单。DP sampler 给每个副本不同订单；同一 TP 小组只让 rank 0 去仓库取货，再把订单内容广播给一起加工同一层的伙伴。这个比喻不改变代码中的索引和 rank 条件。</div>
+    <div class="drill-host" data-drills="mcore-data"></div>
+  </section>
+
+  <section id="model">
+    <h2>模型怎么搭</h2>
+    <p><code>get_model</code> 根据流水线是否切了虚拟阶段，决定这一 rank 的 <code>pre_process</code> / <code>post_process</code>，再调用 <code>model_provider_func</code>。模型默认被包进 DDP。配置若是 Torch FSDP2，则用 <code>torch_FSDP</code>；若 <code>use_megatron_fsdp</code>，则用工厂函数 <code>FullyShardedDataParallel</code>。FP16/BF16 时外层再包 <code>Float16Module</code>，然后 <code>.cuda()</code>。meta device 初始化时，非 FSDP 路径会把 meta 张量落到 CUDA。</p>
+    <p class="cite"><span class="evidence">代码</span>megatron/training/training.py <code>get_model</code>，约 2230 行起。<code>build_model</code> 里对 <code>is_pp_first_stage</code> / <code>is_pp_last_stage</code> 的判断约 2259–2294 行。DDP 分支约 2369–2376 行。工厂：megatron/core/distributed/fsdp/mcore_fsdp_adapter.py <code>FullyShardedDataParallel</code>，按 <code>ddp_config.megatron_fsdp_version == 2</code> 选择 V2，否则 V1。文档字符串写明它是工厂函数，不是包装类型。</p>
+    <h3>GPT 与 Hybrid</h3>
+    <p><code>gpt_builder</code> 打印 “building GPT model ...”，按 <code>--spec</code>、专家数、异构层配置或 Transformer Engine 选择 layer spec，再构造 <code>GPTModel</code>。本地 0.21 的 <code>GPTModel.__init__</code> 会打出警告：GPTModel 已弃用，只接受关键缺陷修复，并指向 <code>docs/user-guide/hybrid-model-migration.md</code>。同一函数还写明 hash-routed MoE 只由 HybridModel 支持。</p>
+    <p><code>hybrid_builder</code> 要求 <code>--spec</code> 指向一个静态 <code>ModuleSpec</code>，否则抛出 <code>ValueError</code>。它构造 <code>HybridModel</code>，层模式字符串的格式写在类文档里：主模式、可选的 MTP、用 <code>|</code> 标出的流水线边界。</p>
+    <p class="cite"><span class="evidence">代码</span>gpt_builders.py <code>gpt_builder</code>。gpt_model.py <code>GPTModel</code> 文档字符串与 <code>__init__</code> 中的 <code>log_single_rank(... "GPTModel IS DEPRECATED" ...)</code>。hybrid_builders.py <code>hybrid_builder</code>。hybrid_model.py <code>HybridModel</code> 的 <code>hybrid_layer_pattern</code> 参数说明。ModuleSpec：megatron/core/transformer/spec_utils.py <code>ModuleSpec</code> 与 <code>build_module</code>。</p>
+    <p><code>ModuleSpec</code> 描述「用哪个类、带哪些子模块」。<code>build_module</code> 在实例化时把 <code>submodules</code> 放进构造参数。所以换注意力或 MoE 实现，优先换 spec，而不是在 <code>GPTModel.forward</code> 里写分支。<code>hybrid_builder</code> 若没有 <code>--spec</code> 会直接 <code>ValueError</code>，这和 <code>gpt_builder</code> 还能按专家数自动选 spec 不一样。</p>
+    <h3>一层里的两块线性</h3>
+    <p>列并行把权重矩阵沿输出维切开，每张卡算 <code>Y_i = X A_i</code>，需要完整输出时再 all-gather。行并行把权重沿输入维切开，输入也按列切开，结果用 all-reduce 加回来。词嵌入按词表维切开。</p>
+    <p class="cite"><span class="evidence">代码</span>megatron/core/tensor_parallel/layers.py：<code>ColumnParallelLinear</code> 类文档（约 1107 行，公式 Y = XA + b，A 沿第二维切分）；<code>RowParallelLinear</code>（约 1531 行）；<code>VocabParallelEmbedding</code>（约 351 行，“parallelized in the vocabulary dimension”）。</p>
+    <div class="drill-host" data-drills="model"></div>
+  </section>
+
+  <section id="inside-layer">
+    <h2>模型内部：一条 token 怎样穿过 Transformer 与 MoE</h2>
+    <p><code>pretrain_gpt.forward_step</code> 调用 <code>model(tokens, position_ids, attention_mask, labels=...)</code>。进入 <code>GPTModel.forward</code> 后，源码自己的文档字符串把主干写成三段：embedding、decoder、可选 post-processing。下面的动画只沿这条公开主干走，不把每个融合 kernel 展开。</p>
+
+    <div class="trace" data-trace="modelForward">
+      <div class="controls">
+        <button type="button" data-action="trace-play">播放前向</button>
+        <button type="button" class="ghost" data-action="trace-prev">上一步</button>
+        <button type="button" class="ghost" data-action="trace-next">下一步</button>
+        <span class="mono" data-role="trace-count"></span>
+      </div>
+      <div class="trace-rail" data-role="trace-rail"></div>
+      <div class="trace-detail" data-role="trace-detail" aria-live="polite"></div>
+    </div>
+
+    <h3>GPTModel 主干</h3>
+    <ol>
+      <li><code>_preprocess</code> 产生 decoder input、RoPE 相关张量、序列偏移与 padding mask。</li>
+      <li><code>self.decoder(...)</code> 进入 <code>TransformerBlock</code>，块再逐层调用 <code>TransformerLayer</code>。</li>
+      <li><code>TransformerLayer.forward</code> 先走 <code>_forward_attention</code>，再走 <code>_forward_mlp</code>；若该层的 MLP spec 是 MoE，这个位置会进入 <code>MoELayer</code>。</li>
+      <li><code>_postprocess</code> 在需要时先处理 MTP，再调用 output layer 得到 logits。没有 labels 时返回 logits；有 labels 时调用 <code>compute_language_model_loss</code> 返回逐 token loss。</li>
+      <li>脚本侧的 <code>pretrain_gpt.loss_func</code> 再用 <code>loss_mask</code> 聚合并准备日志结果。模型内部逐 token loss与脚本侧聚合是两层职责。</li>
+    </ol>
+    <p class="cite"><span class="evidence">代码</span>megatron/core/models/gpt/gpt_model.py <code>GPTModel.forward</code> 约 620–728 行，<code>_postprocess</code> 约 730–940 行；megatron/core/transformer/transformer_layer.py <code>TransformerLayer.forward</code> 约 1215–1245 行；megatron/core/models/common/language_module/language_module.py <code>compute_language_model_loss</code>；pretrain_gpt.py <code>forward_step</code>/<code>loss_func</code>。</p>
+
+    <h3>Dense MLP 与 MoE 的分叉</h3>
+    <p>层规格决定 MLP 位置放 <code>MLP</code> 还是 MoE module。<code>MoELayer.forward</code> 的文档把 MoE 明确分成四步：</p>
+    <ol>
+      <li><strong>Routing &amp; preprocessing</strong>：决定 token 去哪些 expert，并准备发送；</li>
+      <li><strong>Dispatch</strong>：用集合通信把 token 送到 expert 设备；</li>
+      <li><strong>Expert computation</strong>：expert 处理收到的 token；</li>
+      <li><strong>Combine</strong>：把 expert 输出合并并返回原顺序。</li>
+    </ol>
+    <p><code>token_dispatcher.py</code> 中可见的具体调度器包括 <code>MoEAllGatherTokenDispatcher</code>、<code>MoEAlltoAllTokenDispatcher</code> 与 <code>MoEFlexTokenDispatcher</code>。不要把三者写成一个不存在的通用类名。</p>
+    <p class="cite"><span class="evidence">代码</span>megatron/core/models/gpt/gpt_layer_specs.py 中 TransformerLayer、SelfAttention、dense/MoE spec 的构造；megatron/core/transformer/moe/moe_layer.py <code>MoELayer.forward</code> 约 785–815 行；megatron/core/transformer/moe/token_dispatcher.py 的三个具体类。</p>
+
+    <div class="analogy"><strong>画面。</strong>Dense MLP 像所有 token 都走同一个加工台。MoE 先由 router 发号码牌，再让 dispatcher 把 token 送到不同 expert，最后按原位置收回。真正的事实是上面的四个源码阶段；「加工台」不是代码对象。</div>
+    <div class="drill-host" data-drills="inside-layer"></div>
+  </section>
+
+  <section id="parallel">
+    <h2>并行怎么切 GPU</h2>
+    <p>用户指南把策略收成一张表，并给出总卡数公式。下面的控件只做这个乘法，并把前若干个逻辑槽画出来。它不读取机器上的 GPU，也不代表 NCCL rank 的物理排列。</p>
+    <div class="player">
+      <div class="row">
+        <label class="field">TP<input id="tp" type="number" min="1" value="2"></label>
+        <label class="field">PP<input id="pp" type="number" min="1" value="2"></label>
+        <label class="field">CP<input id="cp" type="number" min="1" value="1"></label>
+        <label class="field">EP<input id="ep" type="number" min="1" value="1"></label>
+        <label class="field">DP<input id="dp" type="number" min="1" value="2"></label>
+        <button type="button" class="ghost" id="draw">按公式重画</button>
+      </div>
+      <p id="formula" class="mono"></p>
+      <div class="grid" id="gpu-grid"></div>
+    </div>
+    <p class="cite">docs/user-guide/parallelism-guide.md「Overview」表格，以及「Total GPU Count」：<code>Total GPUs = TP × PP × CP × EP × DP</code>。同文「Example: LLaMA-3 70B on 64 GPUs」写明 TP=4, PP=4, CP=2, DP=2，乘积 64。表格中的模型行（LLaMA-3 8B/70B/405B、GPT-3 175B、Mixtral、DeepSeek-V3）是该文档给出的推荐配置，不是本页实测。</p>
+    <table>
+      <thead><tr><th>文档中的名字</th><th>文档中的目标</th><th>文档中的命令开关</th></tr></thead>
+      <tbody>
+        <tr><td>DP</td><td>切 batch</td><td><code>--data-parallel-sharding-strategy no_shard</code> 表示每卡一份模型</td></tr>
+        <tr><td>Megatron-FSDP</td><td>切参数、梯度、优化器状态</td><td><code>--use-megatron-fsdp</code>，策略 <code>optim</code> / <code>optim_grads</code> / <code>optim_grads_params</code>，文档分别对应 ZeRO-1 / ZeRO-2 / ZeRO-3</td></tr>
+        <tr><td>TP</td><td>切单层</td><td><code>--tensor-model-parallel-size</code>，文档建议同时 <code>--sequence-parallel</code></td></tr>
+        <tr><td>PP</td><td>按深度切层</td><td><code>--pipeline-model-parallel-size</code>，可用 <code>--num-layers-per-virtual-pipeline-stage</code></td></tr>
+        <tr><td>CP</td><td>切长序列</td><td><code>--context-parallel-size</code>。文档写「Long Sequences (8K+ Tokens)」</td></tr>
+        <tr><td>EP</td><td>切 MoE expert</td><td><code>--expert-model-parallel-size</code>。文档写 TP 与 EP 同开时必须打开 sequence parallel</td></tr>
+      </tbody>
+    </table>
+    <p class="cite">同一篇 parallelism-guide.md 的 DP、Megatron-FSDP、TP、PP、CP、EP 各节。ZeRO 这个名字的原始论文是 Rajbhandari 等, ZeRO, arXiv:1910.02054；「optim = ZeRO-1」这句映射是 Megatron 文档自己写的，不是本页推断。</p>
+    <h3>调度函数怎么选</h3>
+    <p><code>get_forward_backward_func</code> 在流水线世界大于 1 时，若虚拟流水线大小不是 None，返回 <code>forward_backward_pipelining_with_interleaving</code>，否则返回 <code>forward_backward_pipelining_without_interleaving</code>。没有流水线时返回 <code>forward_backward_no_pipelining</code>。无流水线实现要求模型列表长度是 1，也就是不支持在该调度里再切虚拟 chunk。</p>
+    <p class="cite">megatron/core/pipeline_parallel/schedules.py <code>get_forward_backward_func</code>（约 53–168 行）与 <code>forward_backward_no_pipelining</code>（约 735 行）。交错流水线的论文背景可见 Narayanan 等, Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM, arXiv:2104.04473。本页不把该论文的图等同于函数内部的每一行。</p>
+    <h3>进程组正在从全局变量迁到显式参数</h3>
+    <p><code>parallel_state.py</code> 模块文档写：该模块持有一张全局并行网格，正在被弃用；Megatron Core 的新功能应接受 <code>ProcessGroupCollection</code> 或显式 <code>ProcessGroup</code>。<code>ProcessGroupCollection</code> 的字段包括 <code>tp</code>、<code>pp</code>、<code>cp</code>、<code>ep</code>、<code>dp</code> 等。缺失参数时回退到全局网格的警告写明：自 0.21 起弃用，将在 0.23 移除。</p>
+    <p class="cite">megatron/core/parallel_state.py 文件头警告。megatron/core/process_groups_config.py <code>ProcessGroupCollection</code> 文档字符串，以及 <code>_FALLBACK_DEPRECATED_IN = "0.21"</code>、<code>_FALLBACK_REMOVED_IN = "0.23"</code>。仓库 AGENTS.md「Megatron Core Process Groups」把这条限制写给 megatron/core 生产代码，并写明不自动施加于 megatron/training。</p>
+    <div class="analogy"><strong>画面。</strong>一张全局网格像全公司只有一块排班表。编码器若要用另一套 TP/PP，再去读那块表就会拿错同事。把 <code>ProcessGroupCollection</code> 随模型传下去，等于每个模型自带自己的排班表。0.21 仍允许没带表时回退到全局表，并警告 0.23 会删掉这条退路。</div>
+    <div class="drill-host" data-drills="parallel"></div>
+  </section>
+
+  <section id="step">
+    <h2>一次 iteration</h2>
+    <p><code>train</code> 的文档字符串写它的职责：按期望次数调用 <code>train_step</code>，做验证，存 checkpoint。<code>train_step</code> 在 rerun 状态机允许时循环。循环体内先对每个 model chunk <code>zero_grad_buffer()</code>，再 <code>optimizer.zero_grad()</code>，然后调用由 <code>get_forward_backward_func</code> 选出的 <code>forward_backward_func</code>。</p>
+    <p class="cite">megatron/training/training.py <code>train</code> 约 4428 行文档字符串；<code>train_step</code> 约 2986 行文档字符串；清梯度与 <code>forward_backward_func(...)</code> 约 3039–3155 行。</p>
+    <h3>GPT 的 forward_step 交出去什么</h3>
+    <p><code>pretrain_gpt.py</code> 的 <code>forward_step</code> 用 <code>get_batch</code> 取出 tokens、labels、loss mask、attention mask、position ids。batch 的键顺序由 <code>BATCH_KEYS</code> 固定。随后调用 <code>model(...)</code>，返回输出张量和 <code>partial(loss_func, loss_mask, model=model)</code>。调度器文档里的约定是：<code>forward_step_func</code> 返回模型输出和损失函数；损失函数再返回一个标量和一个用于日志的字典。</p>
+    <p class="cite">pretrain_gpt.py <code>BATCH_KEYS</code>（约 83 行）、<code>get_batch</code>（约 96 行）、<code>loss_func</code>（约 247 行）、<code>forward_step</code>（约 321 行）。schedules.py <code>get_forward_backward_func</code> 文档中的 <code>forward_step</code> / <code>loss_func</code> 示例（约 72–100 行）。</p>
+    <h3>优化器状态为什么能被切开</h3>
+    <p><code>DistributedOptimizer</code> 的类文档写：它把动量、方差这类优化器状态分到数据并行组的各 rank 上。<code>_build_model_gbuf_param_range_map</code> 的文档进一步写明，梯度缓冲按 DP world size 分成连续区域，每个 rank 负责自己那一段的归约和参数更新，切分不保证落在参数边界上。</p>
+    <p class="cite">megatron/core/optimizer/distrib_optimizer.py <code>DistributedOptimizer</code> 约 202 行；<code>_build_model_gbuf_param_range_map</code> 约 281 行。训练循环通过 megatron/core/optimizer/__init__.py 的 <code>get_megatron_optimizer</code>（约 1125 行）取得优化器；<code>setup_model_and_optimizer</code> 在约 2642 行调用它。</p>
+    <p><code>loss_func</code> 把输出转成 float，用 loss mask 去掉不计入的 token。文件顶部把「尖峰损失」定义成已观测最大损失的 10 倍，常量名是 <code>SPIKY_LOSS_FACTOR</code>。这是训练脚本里的检查，不是模型结构的一部分。</p>
+    <p class="cite">pretrain_gpt.py 约 216–218 行 <code>SPIKY_LOSS_FACTOR = 10</code>，以及 <code>loss_func</code>。</p>
+    <div class="drill-host" data-drills="step"></div>
+  </section>
+
+  <section id="checkpoint">
+    <h2>Checkpoint、推理与后训练：训练主线之外的三条支路</h2>
+    <p>Checkpoint 不是简单的 <code>torch.save(model)</code>。训练层决定何时存、是否异步、存哪些公共状态；模型和优化器提供分片 state dict；Core 的 distributed checkpointing 再负责把分片写出或按新并行布局加载。</p>
+
+    <div class="trace" data-trace="checkpoint">
+      <div class="controls">
+        <button type="button" data-action="trace-play">播放 checkpoint 链</button>
+        <button type="button" class="ghost" data-action="trace-prev">上一步</button>
+        <button type="button" class="ghost" data-action="trace-next">下一步</button>
+        <span class="mono" data-role="trace-count"></span>
+      </div>
+      <div class="trace-rail" data-role="trace-rail"></div>
+      <div class="trace-detail" data-role="trace-detail" aria-live="polite"></div>
+    </div>
+
+    <h3>保存与恢复的分层</h3>
+    <table>
+      <thead><tr><th>层</th><th>关键函数</th><th>初学者应记住的职责</th></tr></thead>
+      <tbody>
+        <tr><td>训练策略</td><td><code>training.py: save_checkpoint_and_time</code></td><td>按间隔、训练结束或退出条件触发</td></tr>
+        <tr><td>训练 checkpoint 入口</td><td><code>training/checkpointing.py: save_checkpoint</code> / <code>load_checkpoint</code></td><td>组合模型、优化器、scheduler、迭代数等状态，并选择格式</td></tr>
+        <tr><td>分片模板</td><td><code>generate_state_dict</code>、<code>model[i].sharded_state_dict</code></td><td>描述每个 rank 拥有哪些 shard，不先在单卡拼完整模型</td></tr>
+        <tr><td>Core 序列化</td><td><code>core/dist_checkpointing/serialization.py: save</code> / <code>load</code></td><td>按 distributed checkpoint 策略写出、读取与 reshard</td></tr>
+      </tbody>
+    </table>
+    <p class="cite"><span class="evidence">代码</span>megatron/training/checkpointing.py <code>save_checkpoint</code>（约 749 行）、<code>load_checkpoint</code>（约 2824 行）、distributed 格式分支中 <code>generate_state_dict</code> 与 <code>dist_checkpointing.save/load</code>；megatron/core/dist_checkpointing/serialization.py <code>load</code>（约 78 行）与 <code>save</code>（约 364 行）；megatron/training/training.py 在 <code>setup_model_and_optimizer</code> 中恢复，在训练循环中触发保存。</p>
+
+    <h3>Inference 不是另一套训练循环</h3>
+    <p><code>megatron/core/inference</code> 放推理引擎、动态 batching、请求上下文与文本服务。训练后的同一个模型积木在推理模式下走不同上下文：例如 <code>GPTModel._postprocess</code> 在 inference mode 下要求收集 TP logits，并在没有 labels 时返回 logits。仓库的离线/服务脚本位于 <code>examples/inference</code> 和 <code>tools/run_*text_generation*</code>。</p>
+    <p class="cite"><span class="evidence">代码</span>README.md「Project Structure」的 <code>megatron/core/inference</code> 条目；megatron/core/inference/engine_factory.py；megatron/core/inference/apis/llm.py；gpt_model.py <code>_postprocess</code> 中 <code>InferenceMode.is_active()</code>、<code>runtime_gather_output</code> 与 labels 分支。<span class="evidence">示例</span>examples/inference 与 tools/run_text_generation_server.py 等。</p>
+
+    <h3>Post-training 在预训练入口上插钩子</h3>
+    <p><code>pretrain_gpt.py</code> 用可选 import 检测 ModelOpt。可用时把 <code>add_modelopt_args</code> 交给参数解析，把 <code>ModelOptModelConfig</code> 交给模型配置，并在启用后使用 post-training 的 loss/model builder。量化、蒸馏、剪枝和导出例子集中在 <code>examples/post_training/modelopt</code>。</p>
+    <p class="cite"><span class="evidence">代码</span>pretrain_gpt.py 顶部对 megatron/post_training 的可选 import、<code>maybe_enable_modelopt</code> 与 ModelOpt config 分支；megatron/post_training/utils.py <code>maybe_enable_modelopt</code>；examples/post_training/modelopt/README.md 与对应脚本。README.md「Project Structure」把 <code>megatron/post_training</code> 定义为 quantization、distillation、pruning 等。</p>
+
+    <div class="drill-host" data-drills="checkpoint"></div>
+  </section>
+
+  <section id="classes">
+    <h2>关键类与函数</h2>
+    <table>
+      <thead><tr><th>名字</th><th>读它是为了看什么</th><th>定义位置</th></tr></thead>
+      <tbody>
+        <tr><td><code>pretrain</code></td><td>训练程序的总顺序</td><td>megatron/training/training.py</td></tr>
+        <tr><td><code>initialize_megatron</code></td><td>CUDA、进程组、种子、训练期附加服务</td><td>megatron/training/initialize.py</td></tr>
+        <tr><td><code>get_model</code> / <code>setup_model_and_optimizer</code></td><td>谁在第一段流水线建嵌入，谁包 DDP，谁建优化器</td><td>megatron/training/training.py</td></tr>
+        <tr><td><code>GPTModel</code> / <code>HybridModel</code></td><td>语言模块本体；0.21 里前者带弃用警告</td><td>megatron/core/models/gpt/gpt_model.py；megatron/core/models/hybrid/hybrid_model.py</td></tr>
+        <tr><td><code>TransformerConfig</code></td><td>层数、隐藏维、并行大小等模型配置的类型</td><td>megatron/core/transformer/transformer_config.py 约 61 行</td></tr>
+        <tr><td><code>ModuleSpec.build_module</code></td><td>层规格如何变成 <code>nn.Module</code></td><td>megatron/core/transformer/spec_utils.py</td></tr>
+        <tr><td><code>IndexedDataset</code> / <code>GPTDataset</code></td><td>磁盘 token 索引与训练样本结构的边界</td><td>megatron/core/datasets/indexed_dataset.py；gpt_dataset.py</td></tr>
+        <tr><td><code>TransformerBlock</code> / <code>TransformerLayer</code></td><td>多层循环，以及一层内 attention → MLP 的顺序</td><td>megatron/core/transformer/transformer_block.py；transformer_layer.py</td></tr>
+        <tr><td><code>MoELayer</code></td><td>MoE 层类型所在文件</td><td>megatron/core/transformer/moe/moe_layer.py 约 253 行</td></tr>
+        <tr><td><code>MoEAllGatherTokenDispatcher</code> 等</td><td>token 在 expert 之间怎么搬</td><td>megatron/core/transformer/moe/token_dispatcher.py：<code>MoEAllGatherTokenDispatcher</code>、<code>MoEAlltoAllTokenDispatcher</code>、<code>MoEFlexTokenDispatcher</code></td></tr>
+        <tr><td><code>DistributedDataParallel</code></td><td>梯度桶、与反向重叠的 all-reduce / reduce-scatter</td><td>megatron/core/distributed/distributed_data_parallel.py 约 88 行</td></tr>
+        <tr><td><code>MegatronFSDP</code></td><td>Megatron FSDP 的模块实现</td><td>megatron/core/distributed/fsdp/src/megatron_fsdp/megatron_fsdp.py 约 112 行</td></tr>
+        <tr><td><code>PretrainConfigContainer</code></td><td>训练配置容器类型</td><td>megatron/training/config/container.py 约 279 行</td></tr>
+        <tr><td><code>save_checkpoint</code> / <code>dist_checkpointing.save</code></td><td>训练状态策略与 Core 分片序列化的边界</td><td>megatron/training/checkpointing.py；megatron/core/dist_checkpointing/serialization.py</td></tr>
+        <tr><td><code>DataProto</code></td><td>verl 函数之间交换 batch 的结构：TensorDict + non_tensor_batch + meta_info</td><td>verl/protocol.py 约 295 行</td></tr>
+        <tr><td><code>PPOTrainer</code></td><td>V1 训练器基类：worker、LLM server、checkpoint engine、reward、可选 teacher</td><td>verl/trainer/ppo/v1/trainer_base.py <code>init</code> 文档约 222–229 行</td></tr>
+        <tr><td><code>BaseEngine</code> / <code>MegatronEngine</code></td><td>训练引擎接口，以及 Megatron 后端的实现</td><td>verl/workers/engine/base.py；verl/workers/engine/megatron/transformer_impl.py</td></tr>
+        <tr><td><code>CheckpointEngine</code></td><td>把训练权重送到推理后端</td><td>verl/checkpoint_engine/base.py 约 118 行；概述见 verl/checkpoint_engine/README.md</td></tr>
+      </tbody>
+    </table>
+    <p>读这张表时按「谁调用谁」而不是按字母序。入口脚本调用 <code>pretrain</code> 或 verl 的 <code>PPOTrainer</code>；训练器调用引擎；引擎调用 Core 的调度器和层。MoE 的 token 搬运有三个具体类：all-gather、all-to-all、flex，都在 <code>token_dispatcher.py</code>，不要合成一个不存在的 <code>MoEDispatcher</code>。</p>
+    <div class="drill-host" data-drills="classes"></div>
+  </section>
+
+  <section id="env">
+    <h2>环境与依赖</h2>
+    <h3>Megatron-LM</h3>
+    <ul>
+      <li><code>pyproject.toml</code>：包名 <code>megatron-core</code>，<code>requires-python = "&gt;=3.12"</code>，依赖 <code>torch&gt;=2.6.0</code>、<code>numpy</code>、<code>packaging&gt;=24.2</code>。可选组 <code>training</code> 含 sentencepiece、tiktoken、wandb、transformers、accelerate、omegaconf、gigatoken。<code>dev</code> 组含 Transformer Engine 相关栈以外的开发包，以及 <code>nvidia-modelopt</code>、<code>emerging_optimizers</code> 等。<code>te</code> extra 是 <code>transformer-engine[pytorch,core_cu13]</code>。</li>
+      <li>README「Getting Started」：Python 3.12+ 与 PyTorch 2.6.0+；源码开发用的 NGC 基座写在 <code>docker/.ngc_version.dev</code> 与 <code>docker/.ngc_version.lts</code>。本地这两个文件的内容分别是 <code>nvcr.io/nvidia/pytorch:26.09-py3</code> 与 <code>nvcr.io/nvidia/pytorch:25.09-py3</code>。</li>
+      <li>仓库技能 <code>.claude/skills/mcore-build-and-dependency/SKILL.md</code> 写明：依赖工作应在 CI 容器里做，容器内 venv 是 <code>/opt/venv</code>；默认 dev 使用 <code>docker/.ngc_version.dev</code>。安装示例是容器内 <code>uv sync --locked --group dev --group test</code>。</li>
+      <li><code>initialize_megatron</code> 在 <code>allow_no_cuda</code> 为假时断言 <code>torch.cuda.is_available()</code>。快速开始的 <code>torchrun</code> 例子需要至少两张可见 GPU 才能按文档原样跑。</li>
+    </ul>
+    <p class="cite">pyproject.toml [project] 与 [project.optional-dependencies]。README.md「Getting Started」。docker/.ngc_version.dev、docker/.ngc_version.lts。initialize.py 约 94–96 行。容器流程是仓库技能文件，不是训练代码本身。</p>
+    <h3>verl</h3>
+    <ul>
+      <li><code>pyproject.toml</code>：<code>requires-python = "&gt;=3.10,&lt;3.13"</code>。注释写所有后端使用 torch 2.13.0。extra <code>vllm</code> 固定 <code>vllm==0.32.0</code>、<code>transformers==5.16.1</code>；<code>sglang</code> 固定 <code>sglang==0.5.20</code>；<code>megatron</code> extra 含 <code>transformer-engine==2.20.2</code>、<code>megatron-bridge==0.6.2</code>、<code>megatron-core</code>、<code>apex</code>、<code>deep-ep==1.2.1</code>。</li>
+      <li>同一文件注释写明运行方式示例：<code>uv sync --extra fsdp --extra vllm</code>，以及 <code>uv run --extra vllm --extra veomni -- python -m verl.trainer.main_ppo</code>。</li>
+      <li>PPO 示例脚本在 GPU 且推理后端是 vllm 或 sglang 时，用 <code>uv run --frozen --all-packages --extra vllm --extra fsdp</code>。GRPO Megatron 示例则是 <code>--extra vllm --extra megatron</code>，并设置 <code>CUDA_DEVICE_MAX_CONNECTIONS=1</code>，再 <code>python -m verl.trainer.main_ppo</code>，Hydra 覆盖项里有 <code>model_engine=megatron</code> 与 <code>algorithm.adv_estimator=grpo</code>。</li>
+    </ul>
+    <p class="cite">verl/pyproject.toml 文件头注释与 [project.optional-dependencies] 的 vllm、sglang、fsdp、megatron。examples/ppo_trainer/run_qwen3_8b_fsdp.sh 的 launch 段。examples/grpo_trainer/run_qwen3_30b_a3b_megatron.sh 第 12 行环境变量，以及 ALGORITHM、EXTRA、launch 段。</p>
+    <p>把两份 <code>requires-python</code> 叠在一起：Megatron 要求 3.12 及以上，verl 要求大于等于 3.10 且小于 3.13。同时满足两者的只有 3.12。这是从两行约束推出来的，不是某一份 README 的原句。verl 的 torch 注释写的是 2.13.0，Megatron 的安装下限是 <code>torch&gt;=2.6.0</code>，所以「verl 能装上」不等于「用的是 Megatron 声明的最低 torch」。</p>
+    <div class="drill-host" data-drills="env"></div>
+  </section>
+
+  <section id="verl-goal">
+    <h2>verl 的骨架</h2>
+    <p>单控制器文档解释了为什么不用「所有 rank 跑同一个函数」的方式硬套 PPO：PPO 需要多段 DAG，也需要查看中间张量。于是循环被拆成 <code>generate_sequences</code>、<code>compute_advantages</code> 这样的阶段。Ray 把类方法暴露成 RPC，但一次方法调用默认只打到一个 actor。verl 用 <code>WorkerGroup</code> 把一组 actor 收成一次调用，用 <code>ResourcePool</code> 绑定 GPU，用 <code>@register</code> 在方法上记下 <code>dispatch_mode</code> 与 <code>execute_mode</code>。初始化时 <code>WorkerGroup._bind_worker_method</code> 读出这些属性，配上 <code>DISPATCH_MODE_FN_REGISTRY</code> 里的拆分与收集函数。</p>
+    <p class="cite">verl/docs/single_controller.rst「Origin」「Step 1」「Step 2」。作者与日期写在该文开头：Wang Zhang，Last updated 05/21/2025。代码侧：verl/single_controller/base/decorator.py 的 <code>Dispatch</code> 与 <code>register</code>；verl/single_controller/base/worker_group.py 的 <code>WorkerGroup</code>；verl/single_controller/ray/base.py 的 <code>RayWorkerGroup</code> 与 <code>ResourcePoolManager</code>。</p>
+    <h3>从命令到训练循环</h3>
+    <ol>
+      <li><code>main</code> 用 Hydra 加载 <code>config/ppo_trainer.yaml</code>，<code>validate_config</code> 之后调用 <code>run_ppo</code>。</li>
+      <li><code>run_ppo</code> 在 Ray 未初始化时 <code>ray.init</code>，再 <code>TaskRunnerV1.remote()</code>，然后 <code>ray.get(runner.run.remote(config))</code>。</li>
+      <li><code>TaskRunnerV1.run</code> 强制 <code>config.transfer_queue.enable = True</code>，<code>tq.init</code>，用 <code>get_trainer_cls(config.trainer.v1.trainer_mode)</code> 取训练器，<code>trainer.init()</code>，再建 <code>AgentLoopManagerTQ</code>（或配置里的替代类），最后 <code>trainer.fit</code>。</li>
+      <li><code>PPOTrainer._setup</code> 的文档把初始化写成：WorkerGroup（actor、critic、reference，引擎可以是 FSDP、Megatron、VeOmni 等）、LLMServerManager、CheckpointEngineManager、RewardLoopManager，以及可选的 MultiTeacherModelManager。</li>
+    </ol>
+    <p class="cite">verl/trainer/main_ppo.py：<code>run_ppo</code>、<code>TaskRunnerV1.run</code>、<code>main</code>。trainer_base.py <code>PPOTrainer.init</code> / <code>_setup</code>。三种模式的注册：trainer_sync.py <code>@register_trainer("sync")</code>，trainer_colocate_async.py <code>"colocate_async"</code>，trainer_separate_async.py <code>"separate_async"</code>。v1/__init__.py 导出这三类。</p>
+    <p>三种模式的类文档写得很短。sync：训练与 rollout 同卡，关闭 partial rollout。colocate_async：同卡，打开 partial rollout。separate_async：训练与 rollout 分开，训练空闲时可以切去 rollout；该类 <code>__init__</code> 要求 <code>checkpoint_engine.backend != "naive"</code>，并写明要用 nccl、nixl、mooncake 等后端。</p>
+    <p class="cite">上述三个 trainer 文件的类文档字符串。separate_async 的断言在 <code>PPOTrainerSeparateAsync.__init__</code>。</p>
+    <div class="analogy"><strong>画面。</strong>单控制器是前台。它不亲自做矩阵乘，只决定这一轮叫哪一组工人：生成的人、算 log prob 的人、更新参数的人。<code>@register</code> 是工牌，写明这批活要拆成多少份、结果要怎样收拢。<code>DataProto</code> 是工人之间递的托盘：能进 TensorDict 的张量放 <code>batch</code>，其余放 <code>non_tensor_batch</code>，说明放 <code>meta_info</code>。</div>
+    <div class="drill-host" data-drills="verl"></div>
+  </section>
+
+  <section id="verl-roles">
+    <h2>verl 的角色、资源池与引擎</h2>
+    <p>先把「角色」和「后端」分开。actor、reference、critic、reward、rollout 说明这一组进程在算法里做什么；FSDP、Megatron、vLLM、SGLang 说明它用哪套计算实现。一个角色可以换后端，不能因为文件名里有 Megatron 就把它叫成 actor。</p>
+
+    <table>
+      <thead><tr><th>角色</th><th>职责</th><th>代码锚点</th></tr></thead>
+      <tbody>
+        <tr><td>Actor</td><td>计算当前策略 log prob，并用 advantage 更新策略</td><td><code>ActorRolloutRefWorker.compute_log_prob</code>、<code>update_actor</code></td></tr>
+        <tr><td>Rollout</td><td>通过 LLM server 生成 response / 多轮轨迹</td><td><code>AgentLoopWorkerTQ</code>、<code>LLMServerManager</code></td></tr>
+        <tr><td>Reference policy</td><td>给出冻结参考策略的 log prob，供 KL 或诊断使用</td><td><code>compute_ref_log_prob</code>；<code>need_reference_policy</code></td></tr>
+        <tr><td>Critic</td><td>预测 value，并在 PPO 中用 return 更新 value model</td><td><code>TrainingWorker.infer_batch</code>/<code>train_mini_batch</code>；<code>need_critic</code></td></tr>
+        <tr><td>Reward</td><td>规则或模型打分；既可生成时异步算，也可采样后同卡算</td><td><code>AgentLoopWorker._compute_score</code>；<code>PPOTrainer._compute_reward_colocate</code></td></tr>
+        <tr><td>Teacher（可选）</td><td>在线蒸馏时给 teacher log prob</td><td><code>MultiTeacherModelManager</code>；<code>_compute_teacher_logprobs</code></td></tr>
+      </tbody>
+    </table>
+    <p class="cite"><span class="evidence">代码</span>verl/trainer/ppo/utils.py <code>Role</code>、<code>need_reference_policy</code>、<code>need_critic</code>；verl/workers/engine_workers.py <code>TrainingWorker</code> 与 <code>ActorRolloutRefWorker</code>；verl/trainer/ppo/v1/trainer_base.py 初始化各 worker group；verl/experimental/agent_loop/agent_loop.py reward/teacher 方法。</p>
+
+    <h3>ResourcePool 决定「放哪」，WorkerGroup 决定「怎样一起调用」</h3>
+    <p><code>ResourcePool</code> 记录每个节点放多少进程并给出 world size。Ray 实现用 placement group 预留资源；<code>ResourcePoolManager</code> 创建 <code>global_pool</code>，需要独立 reward/teacher 时再建额外 pool。<code>WorkerGroup._bind_worker_method</code> 读取 <code>@register</code> 写入的 dispatch、execute、blocking 元数据，为 driver 生成一次调用整组 worker 的方法。</p>
+    <p class="cite"><span class="evidence">文档</span>verl/docs/single_controller.rst「Origin」「Binding During Initialization」。<span class="evidence">代码</span>verl/single_controller/base/worker_group.py <code>ResourcePool</code>、<code>WorkerGroup._bind_worker_method</code>；verl/single_controller/ray/base.py <code>RayResourcePool</code>、<code>ResourcePoolManager</code>、<code>RayWorkerGroup</code>；trainer_base.py <code>_init_resource_pool_mgr</code>。</p>
+
+    <h3>BaseEngine 把 worker 与训练实现隔开</h3>
+    <p><code>TrainingWorker</code> 不直接 new 一个 GPTModel，而是调用 <code>EngineRegistry.new(model_type=..., backend=engine_config.strategy, ...)</code>。<code>BaseEngine</code> 规定 <code>initialize</code>、<code>train_mode</code>、<code>forward_backward_batch</code>、<code>train_batch</code>、参数导出等接口。FSDP 与 Megatron 分别实现这些接口，所以 PPO trainer 的九步不需要为两个后端写两套算法循环。</p>
+    <p class="cite"><span class="evidence">代码</span>verl/workers/engine_workers.py <code>TrainingWorker.__init__</code>；verl/workers/engine/base.py <code>BaseEngine</code> 与 <code>EngineRegistry</code>；verl/workers/engine/fsdp/transformer_impl.py <code>FSDPEngine</code>；verl/workers/engine/megatron/transformer_impl.py <code>MegatronEngine</code>。<span class="evidence">文档</span>verl/docs/workers/model_engine.rst「Class Hierarchy」。</p>
+
+    <h3>Hydra 的 <code>model_engine</code> 是配置组合键</h3>
+    <p>默认 <code>ppo_trainer.yaml</code> 选择 <code>model_engine: dp</code>，再把 actor/ref/critic 配置插成 <code>${model_engine}_actor</code> 等；<code>dp_actor.yaml</code> 的真实 <code>strategy</code> 是 <code>fsdp</code>。示例中的 <code>model_engine=megatron</code> 则让对应 actor 配置的 <code>strategy</code> 变成 <code>megatron</code>。因此这里的 <code>dp</code> 是配置目录名，不应直接解释成 PyTorch DataParallel。</p>
+    <p class="cite"><span class="evidence">代码/配置</span>verl/trainer/config/ppo_trainer.yaml 的 defaults；verl/trainer/config/actor/dp_actor.yaml；actor/megatron_actor.yaml；model_engine/megatron.yaml；examples/grpo_trainer/run_qwen3_30b_a3b_megatron.sh 的 <code>model_engine=megatron</code>。</p>
+    <div class="drill-host" data-drills="verl-roles"></div>
+  </section>
+
+  <section id="verl-data">
+    <h2>verl 数据闭环：Parquet、TransferQueue 与九步字段</h2>
+    <p>V1 主链不是让一个巨大 <code>DataProto</code> 在所有阶段来回传。轨迹主要保存在 TransferQueue，driver 手里拿的是 <code>KVBatchMeta</code>（key、tag 与 extra info），需要某些字段时才 <code>kv_batch_get</code>。<code>DataProto</code> 仍用于 reward 等边界，以及把字段临时转成 TensorDict 做 advantage/KL 计算。</p>
+    <p class="cite"><span class="evidence">代码</span>trainer_base.py <code>_step_once</code> 的参数/返回类型为 <code>KVBatchMeta</code>；<code>_compute_reward_colocate</code> 和 <code>_compute_advantage</code> 内部临时构造 <code>DataProto</code>；verl/protocol.py <code>DataProto</code>。</p>
+
+    <div class="trace" data-trace="verlData">
+      <div class="controls">
+        <button type="button" data-action="trace-play">播放 RL 数据闭环</button>
+        <button type="button" class="ghost" data-action="trace-prev">上一步</button>
+        <button type="button" class="ghost" data-action="trace-next">下一步</button>
+        <span class="mono" data-role="trace-count"></span>
+      </div>
+      <div class="trace-rail" data-role="trace-rail"></div>
+      <div class="trace-detail" data-role="trace-detail" aria-live="polite"></div>
+    </div>
+
+    <h3>1. Parquet 到 prompt</h3>
+    <p><code>RLHFDataset</code> 从 Parquet 读 Hugging Face Dataset，支持本地缓存、过长 prompt 过滤和多模态 processor。<code>__getitem__</code> 不在这里套 chat template，而是返回 <code>raw_prompt</code>，因为注释写模板已经移到 AgentLoop。它还写入 <code>index</code>、<code>tools_kwargs</code>、<code>interaction_kwargs</code> 和临时 <code>dummy_tensor</code>。</p>
+    <p><code>collate_fn</code> 把 tensor 用 <code>torch.stack</code> 合并，把非 tensor 放成 <code>dtype=object</code> 的 NumPy 数组。trainer 用 <code>StatefulDataLoader</code>，取 batch 后为每条 prompt 生成 UUID。</p>
+    <p class="cite"><span class="evidence">代码</span>verl/utils/dataset/rl_dataset.py <code>RLHFDataset</code> 类文档、<code>collate_fn</code>、<code>__getitem__</code>；verl/trainer/ppo/utils.py <code>create_rl_dataset</code>；trainer_base.py <code>_init_dataloader</code>、<code>_fetch_one_gen_batch</code>。</p>
+
+    <h3>2. prompt 组与 trajectory 键</h3>
+    <p>driver 用 <code>uid</code> 注册一条 prompt，tag 初始是 <code>pending</code>。AgentLoop 开始时改成 <code>running</code>，所有 session 成功后改成 <code>finished</code>，有 session 失败则是 <code>failure</code>。真正的轨迹键格式是 <code>{uid}_{session_id}_{index}</code>。GRPO 的一个 prompt 可以有多个 session，所以 prompt 状态与轨迹 key 分开存。</p>
+    <p><code>AgentLoopOutput.as_dict</code> 把 <code>prompt_ids</code>/<code>response_ids</code>/<code>response_mask</code> 改成 <code>prompts</code>/<code>responses</code>/<code>response_mask</code> 张量；有 response logprob 时写 <code>rollout_log_probs</code>；有 reward 时创建与 response 等长的 <code>rm_scores</code>，把标量 reward 放在最后一个位置。</p>
+    <p class="cite"><span class="evidence">代码</span>trainer_base.py <code>_submit_batch_to_rollout</code>；trainer/ppo/v1/agent_loop_tq.py <code>AgentLoopWorkerTQ._run_prompt</code>、<code>_agent_loop_postprocess</code>；experimental/agent_loop/agent_loop.py <code>AgentLoopOutput</code>/<code>as_dict</code>；trainer/ppo/v1/replay_buffer.py 类文档「Trajectories storage format」「GRPO group sampling control」。</p>
+
+    <h3>3. 两条奖励路径</h3>
+    <div class="two">
+      <article class="box">
+        <h3>生成时流式奖励</h3>
+        <p>若 <code>reward_loop_worker_handles</code> 存在，<code>AgentLoopWorker._compute_score</code> 在轨迹生成后把 prompt/response 等组为 <code>DataProto</code>，远程调用 reward worker，再把 reward 放回最后一个 output。</p>
+        <p class="cite">verl/experimental/agent_loop/agent_loop.py <code>_compute_score</code>，约 1054–1116 行。</p>
+      </article>
+      <article class="box">
+        <h3>采样后同卡奖励</h3>
+        <p>若没有独立 reward handles，<code>_step_once</code> 第 2 步调用 <code>_compute_reward_colocate</code>，从 TQ 读取 prompts/responses/raw_prompt，构造 <code>DataProto</code>，调用 <code>compute_rm_score</code> 后写回 <code>rm_scores</code>。</p>
+        <p class="cite">trainer_base.py <code>_step_once</code> 的 reward 条件与 <code>_compute_reward_colocate</code>，约 1669–1720 行。</p>
+      </article>
+    </div>
+
+    <h3>4. 九步字段生命周期</h3>
+    <table>
+      <thead><tr><th>步骤</th><th>主要读取</th><th>主要写回</th></tr></thead>
+      <tbody>
+        <tr><td>采样</td><td>terminal prompt group 与 trajectory tag</td><td><code>KVBatchMeta.keys/tags</code></td></tr>
+        <tr><td>奖励（可选）</td><td><code>prompts</code>、<code>responses</code>、<code>raw_prompt</code></td><td><code>rm_scores</code> 与额外奖励字段</td></tr>
+        <tr><td>平衡</td><td>tag 里的 <code>seq_len</code></td><td>重排 key；必要时补 padding sample</td></tr>
+        <tr><td>old log prob</td><td>模型输入、<code>response_mask</code>；bypass 时读 <code>rollout_log_probs</code></td><td><code>old_log_probs</code>、<code>entropy</code></td></tr>
+        <tr><td>reference（可选）</td><td>模型输入与 mask</td><td><code>ref_log_prob</code></td></tr>
+        <tr><td>critic value（可选）</td><td>模型输入与 mask</td><td><code>values</code></td></tr>
+        <tr><td>advantage</td><td><code>uid</code>、mask、reward、rollout/old/ref log prob，可选 value</td><td><code>advantages</code>、<code>returns</code>，可选修正字段</td></tr>
+        <tr><td>更新 critic / actor</td><td>上述训练字段与 mini-batch 配置</td><td>metrics；参数留在训练引擎里</td></tr>
+      </tbody>
+    </table>
+    <p class="cite"><span class="evidence">代码</span>verl/trainer/ppo/v1/trainer_base.py：<code>_step_once</code> 约 619–669 行；<code>_balance_batch</code>；<code>_compute_old_log_prob</code>；<code>_compute_ref_log_prob</code>；<code>_compute_values</code>；<code>_compute_advantage</code>；<code>_update_critic</code>；<code>_update_actor</code>。表只列函数中显式 select/get/put 的主要字段，未声称穷尽自定义插件字段。</p>
+
+    <div class="analogy"><strong>画面。</strong>TransferQueue 像轨迹档案柜。driver 手里的 <code>KVBatchMeta</code> 是一串档案号，不是整叠材料；某一步只抽取它需要的页，再把新页放回。这样想能解释为什么 advantage 函数先 <code>kv_batch_get</code>，而更新 worker 接收的是 batch 句柄。</div>
+    <div class="drill-host" data-drills="verl-data"></div>
+  </section>
+
+  <section id="ppo">
+    <h2>一次 PPO step</h2>
+    <p><code>_fit</code> 在可选的训练前验证之后进入 while。每一步调用 <code>step</code>，按 <code>save_freq</code> 存 checkpoint，按 <code>test_freq</code> 做验证，然后 <code>tq.kv_clear</code> 清掉这一批在 TransferQueue 里的键。<code>step</code> 再按 <code>parameter_sync_step</code> 把一个 train batch 拆成若干次 <code>_step_once</code>。</p>
+    <p><code>_step_once</code> 的注释把单次更新写成下面九段。播放器里的 PPO 条使用的就是这些原文，没有增删阶段。</p>
+    <div class="flow" id="ppo-flow"></div>
+    <p class="cite">verl/trainer/ppo/v1/trainer_base.py <code>_fit</code> 约 437 行，循环体内注释 “1. perform rollout and actor/critic training” 等；<code>step</code> 约 584 行；<code>_step_once</code> 约 619–669 行，注释从 “1. sample batch from replay buffer” 到 “9. update actor”。</p>
+    <h3>生成结果放在哪里</h3>
+    <p><code>AgentLoopWorkerTQ.generate_sequences</code> 为 batch 里的每个样本创建异步任务，不在这里等待全部结果。<code>_run_prompt</code> 按 <code>rollout.n</code> 或验证时的 <code>val_kwargs.n</code> 起多个 agent loop，结束后把该 prompt 的状态写成 TransferQueue 里的 <code>finished</code> 或 <code>failure</code>。<code>_agent_loop_postprocess</code> 把输出放进 TransferQueue，键的格式注释写的是 <code>{uid}_{session_id}_{index}</code>。</p>
+    <p class="cite">verl/trainer/ppo/v1/agent_loop_tq.py 这三个方法。sync 训练器在 <code>on_init_end</code> 与 <code>on_step_end</code> 调用 <code>checkpoint_manager.update_weights</code>；<code>on_sample_end</code> 调用 <code>sleep_replicas</code>。见 trainer_sync.py。</p>
+    <h3>优势估计的名字</h3>
+    <p><code>AdvantageEstimator</code> 枚举包含 <code>gae</code>、<code>grpo</code>、<code>reinforce_plus_plus</code>、<code>remax</code>、<code>rloo</code> 等。默认配置 <code>ppo_trainer.yaml</code> 里 <code>algorithm.adv_estimator</code> 是 <code>gae</code>，<code>gamma</code> 与 <code>lam</code> 都是 1.0。GRPO 示例脚本把它覆盖成 <code>grpo</code>。</p>
+    <p class="cite">verl/trainer/ppo/core_algos.py <code>class AdvantageEstimator</code>。verl/trainer/config/ppo_trainer.yaml <code>algorithm:</code> 段。examples/grpo_trainer/run_qwen3_30b_a3b_megatron.sh 的 <code>ALGORITHM</code> 数组。</p>
+    <p>计时器的名字可以把九步对上日志：<code>gen</code>、<code>reward</code>、<code>old_log_prob</code>、<code>ref</code>、<code>values</code>、<code>adv</code>、<code>update_critic</code>、<code>update_actor</code>。没有 critic 或 reference 时，对应的 <code>if</code> 不进入，日志里就不会有那一段。sync 模式在步尾 <code>update_weights</code>，采样结束则 <code>sleep_replicas</code>，让出同卡上的显存给训练。</p>
+    <p class="cite">trainer_base.py <code>_step_once</code> 里 <code>marked_timer</code> 的第一个参数。trainer_sync.py 的 <code>on_step_end</code> 与 <code>on_sample_end</code>。</p>
+    <h3>同一九步，三种时间安排</h3>
+    <table>
+      <thead><tr><th>trainer_mode</th><th>GPU 摆法</th><th>生成与更新</th><th>权重同步限制</th></tr></thead>
+      <tbody>
+        <tr><td><code>sync</code></td><td>trainer 与 rollout 同卡</td><td>关闭 partial rollout；采样后睡眠推理副本，更新后推新权重</td><td>hybrid checkpoint manager 使用 naive</td></tr>
+        <tr><td><code>colocate_async</code></td><td>同卡</td><td>允许 partial rollout；有 warmup window；采样后 abort，步尾 resume</td><td>hybrid checkpoint manager 使用 naive</td></tr>
+        <tr><td><code>separate_async</code></td><td>训练与 standalone rollout 分池；可选把空闲训练卡借给 rollout</td><td>允许异步与 off-policy 窗口；约束 <code>train_batch_size = parameter_sync_step × ppo_mini_batch_size</code></td><td>standalone backend 不能是 naive</td></tr>
+      </tbody>
+    </table>
+    <p class="cite"><span class="evidence">代码</span>trainer_sync.py、trainer_colocate_async.py、trainer_separate_async.py 的类文档与 hook；trainer_separate_async.py <code>__init__</code> 的 batch 等式和 backend 断言；trainer_base.py 创建 hybrid checkpoint manager 时把 backend 设为 naive。表中的“同卡/分池/partial rollout”来自类文档，不是性能评价。</p>
+    <div class="drill-host" data-drills="ppo"></div>
+  </section>
+
+  <section id="bridge">
+    <h2>verl 怎样调用 Megatron</h2>
+    <p><code>MegatronEngine</code> 继承 <code>BaseEngine</code>。构造时断言 <code>use_mbridge</code> 必须为 True，然后 <code>_init_device_mesh</code>。若 <code>megatron.core.parallel_state</code> 还没初始化，就调用 <code>mpu.initialize_model_parallel</code>，传入 tensor、pipeline、virtual pipeline、context、expert、expert tensor 的并行大小。</p>
+    <p><code>initialize</code> 先 <code>_build_tf_config</code>。那里用 <code>verl.models.mcore.bridge.AutoBridge.from_hf_pretrained</code> 把 Hugging Face 配置转成 Megatron 配置。<code>_build_megatron_module</code> 调用 <code>make_megatron_module</code>。若不用分布式 checkpoint，则 <code>self.bridge.load_hf_weights</code>。优化器来自 <code>verl.utils.megatron.optimizer.get_megatron_optimizer</code>，checkpoint 用 <code>MegatronCheckpointManager</code>。</p>
+    <p class="cite">verl/workers/engine/megatron/transformer_impl.py：类 <code>MegatronEngine</code> 约 165 行；<code>_init_device_mesh</code> 约 247 行；<code>_build_tf_config</code> 约 291 行；<code>_build_megatron_module</code> 约 442 行；<code>initialize</code> 约 547 行；<code>_build_optimizer</code> 约 510 行。</p>
+    <h3>一次反向仍然走进 Megatron 的调度器</h3>
+    <p><code>forward_backward_batch</code> 把数据切成 micro-batch。静态路径用 <code>prepare_micro_batches</code>；<code>dynamic_context_parallel</code> 为真时用 verl 自己的 <code>DynamicCPScheduler</code>。然后 <code>losses_reduced = forward_backward_func(...)</code>，这个 <code>forward_backward_func</code> 来自文件顶部的 <code>from megatron.core.pipeline_parallel import get_forward_backward_func</code>。调用时 <code>seq_length=1</code>、<code>micro_batch_size=1</code>，旁边的注释写 communication shape 由 p2p 取得。</p>
+    <p class="cite">同文件 <code>forward_backward_batch</code> 约 827 行，<code>forward_backward_func</code> 调用约 958 行。import 在文件顶部约 25 行。动态 CP 的限制写在 <code>_check_dcp_unsupported_features</code>：需要 <code>use_remove_padding</code>，不支持 value model、多模态、虚拟流水线、FP8 等，见约 110–137 行。</p>
+    <h3>权重怎样回到 vLLM / SGLang</h3>
+    <p><code>get_per_tensor_param</code> 通过 bridge 的 <code>export_hf_weights</code>（或 LoRA 时的 <code>export_adapter_weights</code>）交出按张量命名的参数。Checkpoint Engine 的 README 把统一接口定义成三个：<code>send_weights</code>、<code>receive_weights</code>、<code>get_weights</code>。README 的表把 naive 后端写成 all_gather、用于 on-policy 且 actor/rollout 同卡；nccl / nixl / mooncake 等用于训练与 rollout 拆开的情形。</p>
+    <p class="cite">transformer_impl.py <code>get_per_tensor_param</code> 约 1026 行。verl/checkpoint_engine/README.md「Overview」「Supported Backends」。类：verl/checkpoint_engine/base.py <code>CheckpointEngine</code>、<code>CheckpointEngineWorker</code>、<code>CheckpointEngineManager</code>。</p>
+    <p><code>PPOTrainer._setup</code> 在创建同卡 hybrid rollout 的 checkpoint manager 前，把该配置的 backend 强制设成 <code>naive</code>。<code>separate_async</code> 另外创建 <code>standalone_checkpoint_manager</code>，它才使用配置里的 NCCL/NIXL/Mooncake 等 backend；初始化结束时会分别给 hybrid 与 standalone 副本同步一次。因此「separate_async 不允许 naive」指 standalone 通路，不否定同卡 hybrid 副本内部仍使用 naive。</p>
+    <p class="cite"><span class="evidence">代码</span>verl/trainer/ppo/v1/trainer_base.py <code>_setup</code> 创建 hybrid checkpoint manager 的分支；trainer_separate_async.py 创建 <code>standalone_checkpoint_manager</code> 与 <code>on_init_end</code>；checkpoint_engine/base.py <code>CheckpointEngineManager.update_weights</code> 的 naive 与其他 backend 分支。</p>
+    <div class="banner">
+      verl 源码多处 <code>import GPTModel</code> 并按它打补丁，例如 <code>verl/models/mcore/model_forward_fused.py</code>。本地 Megatron 0.21 的 <code>GPTModel</code> 已打印弃用警告并建议迁移到 <code>HybridModel</code>。verl 锁的是 <code>core_v0.19.2</code>。读 verl 的 Megatron 后端时，以 verl 文件里的调用为准，不要默认 0.21 的 Hybrid 迁移已经发生在这条后端上。model_engine.rst 的矩阵也仍把 MCore 的模型定义写成 GPTModel。
+    </div>
+    <p>因此这条后端上有两条边界要同时记住。训练时的前后向进入 Megatron Core 的调度函数。权重离开训练进程时，不再以 Megatron 的分片布局直接交给 vLLM，而是先经 bridge 变成按 Hugging Face 张量命名的流，再由 Checkpoint Engine 选择 naive、nccl、nixl 或 mooncake 等搬运方式。同卡 on-policy 用 README 表里的 naive；训练与 rollout 拆开时，separate_async 明确拒绝 naive。</p>
+    <div class="drill-host" data-drills="bridge"></div>
+  </section>
+
+  <section id="roadmap">
+    <h2>循序学习路线：每一阶段只回答一个问题</h2>
+    <ol class="roadmap">
+      <li><strong>先画边界。</strong>读 README 与 overview，只回答：Megatron Core、Megatron-LM、verl 分别负责什么；能够说出本地 0.21 与 verl 锁定 0.19.2 的区别。</li>
+      <li><strong>跑最小环。</strong>读 <code>examples/run_simple_mcore_train_loop.py</code>，把 distributed init、model、dataset、forward/backward、optimizer 五块圈出来。能说明它为何不是完整 <code>pretrain()</code>。</li>
+      <li><strong>追一条预训练数据。</strong>从 JSONL 到 <code>.bin/.idx</code>，再到 <code>GPTDataset.__getitem__</code>、DP sampler、<code>get_batch</code>。先不读 MoE。</li>
+      <li><strong>追一条模型前向。</strong>从 <code>pretrain_gpt.forward_step</code> 到 <code>GPTModel.forward</code>、<code>TransformerLayer.forward</code>、output layer、language model loss。</li>
+      <li><strong>再加并行。</strong>用计算器构造一个小拓扑，能从 PP/VP 大小说出 schedule 函数名；再读 TP Linear 与 ProcessGroupCollection。</li>
+      <li><strong>再加 MoE 与 checkpoint。</strong>解释路由—发送—expert—合并四步，并区分训练 checkpoint 入口与 Core 分片序列化。</li>
+      <li><strong>转到 verl。</strong>先读 <code>main_ppo.py</code> 和 single_controller，不碰算法公式。能说清 ResourcePool、WorkerGroup、BaseEngine、角色的区别。</li>
+      <li><strong>追一条 RL 轨迹。</strong>从 Parquet、UUID、AgentLoop、TransferQueue 到 <code>rm_scores</code>、log prob、advantage、actor update。按字段说，不按抽象名说。</li>
+      <li><strong>最后接后端。</strong>读 <code>MegatronEngine</code> 的网格初始化、模块构造、forward/backward 和权重导出；说明训练 checkpoint 与 rollout weight sync 是两件不同的事。</li>
+    </ol>
+    <p class="cite">这份顺序是本页根据上述调用依赖整理的学习建议，属于<strong>学习路径推论</strong>，不是仓库文档规定的唯一顺序。每一步引用的文件与函数均在对应章节给出。</p>
+    <div class="drill-host" data-drills="roadmap"></div>
+  </section>
+
+  <section id="checklist">
+    <h2>阅读清单</h2>
+    <p>勾选存在浏览器本地。建议一次只打开一个函数，把播放器里的同名步骤对上。</p>
+    <div class="check" id="checks"></div>
+    <p>
+      <button type="button" class="ghost" id="reset-checks">清除勾选</button>
+      <button type="button" class="ghost" id="reset-notes">清除习题草稿</button>
+    </p>
+  </section>
+
+  <section id="sources">
+    <h2>出处索引</h2>
+    <h3>仓库内</h3>
+    <ul>
+      <li>Megatron-LM <code>README.md</code>：About、Getting Started、Project Structure、Citation。</li>
+      <li><code>docs/get-started/overview.md</code>、<code>docs/get-started/quickstart.md</code>、<code>docs/user-guide/parallelism-guide.md</code>。</li>
+      <li><code>pyproject.toml</code>、<code>megatron/core/package_info.py</code>、<code>docker/.ngc_version.dev</code>、<code>docker/.ngc_version.lts</code>。</li>
+      <li><code>pretrain_gpt.py</code>、<code>pretrain_hybrid.py</code>、<code>train_rl.py</code>、<code>gpt_builders.py</code>、<code>hybrid_builders.py</code>、<code>model_provider.py</code>、<code>examples/run_simple_mcore_train_loop.py</code>。</li>
+      <li><code>megatron/training/training.py</code>、<code>megatron/training/initialize.py</code>、<code>megatron/training/config/container.py</code>。</li>
+      <li><code>tools/preprocess_data.py</code>、<code>megatron/core/datasets/readme.md</code>、<code>indexed_dataset.py</code>、<code>gpt_dataset.py</code>、<code>megatron/training/datasets/providers.py</code>、<code>data_samplers.py</code>。</li>
+      <li><code>megatron/core/parallel_state.py</code>、<code>process_groups_config.py</code>、<code>pipeline_parallel/schedules.py</code>、<code>tensor_parallel/layers.py</code>、<code>transformer/spec_utils.py</code>、<code>transformer/transformer_config.py</code>、<code>transformer/moe/moe_layer.py</code>、<code>transformer/moe/token_dispatcher.py</code>。</li>
+      <li><code>megatron/core/models/gpt/gpt_model.py</code>、<code>models/common/language_module/language_module.py</code>、<code>transformer/transformer_block.py</code>、<code>transformer/transformer_layer.py</code>、<code>megatron/core/models/hybrid/hybrid_model.py</code>。</li>
+      <li><code>megatron/core/distributed/distributed_data_parallel.py</code>、<code>distributed/fsdp/mcore_fsdp_adapter.py</code>、<code>distributed/fsdp/src/megatron_fsdp/megatron_fsdp.py</code>、<code>optimizer/distrib_optimizer.py</code>、<code>optimizer/__init__.py</code>。</li>
+      <li><code>megatron/training/checkpointing.py</code>、<code>megatron/core/dist_checkpointing/serialization.py</code>、<code>megatron/core/inference/</code>、<code>megatron/post_training/</code>、<code>examples/post_training/modelopt/README.md</code>。</li>
+      <li>verl <code>README.md</code>、<code>verl/version/version</code>、<code>verl/pyproject.toml</code>。</li>
+      <li><code>verl/trainer/main_ppo.py</code>、<code>verl/trainer/config/ppo_trainer.yaml</code>、<code>verl/trainer/ppo/v1/</code>、<code>verl/trainer/ppo/core_algos.py</code>。</li>
+      <li><code>verl/utils/dataset/rl_dataset.py</code>、<code>verl/trainer/ppo/v1/replay_buffer.py</code>、<code>agent_loop_tq.py</code>、<code>verl/experimental/agent_loop/agent_loop.py</code>。</li>
+      <li><code>verl/protocol.py</code>、<code>verl/single_controller/</code>、<code>verl/docs/single_controller.rst</code>、<code>verl/docs/workers/model_engine.rst</code>。</li>
+      <li><code>verl/workers/engine/base.py</code>、<code>verl/workers/engine/megatron/transformer_impl.py</code>、<code>verl/workers/engine/__init__.py</code>、<code>verl/workers/engine_workers.py</code>。</li>
+      <li><code>verl/checkpoint_engine/README.md</code>、<code>verl/checkpoint_engine/base.py</code>。</li>
+      <li><code>examples/ppo_trainer/run_qwen3_8b_fsdp.sh</code>、<code>examples/grpo_trainer/run_qwen3_30b_a3b_megatron.sh</code>。</li>
+    </ul>
+    <h3>公开资料，只用于常识，不用于描述仓库行为</h3>
+    <ul>
+      <li>NVIDIA CUDA C++ Programming Guide, Programming Model. https://docs.nvidia.com/cuda/cuda-c-programming-guide/</li>
+      <li>David B. Kirk, Wen-mei W. Hwu, Programming Massively Parallel Processors. GPU 线程层次的教材说明。</li>
+      <li>PyTorch Distributed. https://docs.pytorch.org/docs/stable/distributed.html</li>
+      <li>NVIDIA NCCL User Guide, Overview. https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/overview.html</li>
+      <li>Vaswani 等, Attention Is All You Need. https://arxiv.org/abs/1706.03762</li>
+      <li>Shoeybi 等, Megatron-LM. https://arxiv.org/abs/1909.08053 （README Citation 同文）</li>
+      <li>Narayanan 等, Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM. https://arxiv.org/abs/2104.04473</li>
+      <li>Rajbhandari 等, ZeRO. https://arxiv.org/abs/1910.02054</li>
+      <li>Schulman 等, Proximal Policy Optimization Algorithms. https://arxiv.org/abs/1707.06347</li>
+      <li>Sheng、Wu 等, HybridFlow. https://arxiv.org/abs/2409.19256 （verl README 同文）</li>
+      <li>Shao 等, DeepSeekMath（GRPO 的公开来源之一）. https://arxiv.org/abs/2402.03300</li>
+    </ul>
+    <p>未在本页当作事实使用的内容：任何吞吐数字、推荐超参、以及没有打开过的文件内部行为。README 里的性能表属于上游公布的基准条件，本页没有复述那些数字，避免和「本地源码导读」混在一起。</p>
+  </section>
+</main>
+</div>
+<script>
+const TRACE_DATA = {
+  mcoreData: [
+    { label: "JSONL", text: "每行按 json_keys 取文本。quickstart 的示例键是 text。", cite: "docs/get-started/quickstart.md「Prepare a JSONL File」；tools/preprocess_data.py Encoder.split/encode" },
+    { label: "Tokenize", text: "Encoder.encode 用配置的 tokenizer 生成 token id；append_eod 时追加 EOD。", cite: "tools/preprocess_data.py Encoder.encode，约 86–108 行" },
+    { label: ".bin/.idx", text: "IndexedDatasetBuilder 写数据和索引。训练高层数据集开始前，两文件应已存在。", cite: "megatron/core/datasets/readme.md「IndexedDataset」" },
+    { label: "GPTDataset", text: "建立 document/sample/shuffle 索引，并把连续 token 变成 tokens、右移 labels 与三种 mask。", cite: "megatron/core/datasets/gpt_dataset.py __init__ / __getitem__" },
+    { label: "Blend", text: "只有多数据分布需要混合时才需要 BlendedDataset；builder 产出 train/valid/test。", cite: "megatron/core/datasets/readme.md「BlendedDataset」；training/datasets/providers.py build_gpt_datasets" },
+    { label: "DP sampler", text: "积满 micro_batch_size × DP size 个索引后，每个 DP rank 取自己的连续片段。", cite: "megatron/training/datasets/data_samplers.py MegatronPretrainingSampler.__iter__" },
+    { label: "TP rank 0", text: "get_batch 只有 TP rank 0 next(data_iterator)，再在 TP 组内广播。", cite: "pretrain_gpt.py get_batch；megatron/core/utils.py get_batch_on_this_tp_rank" },
+    { label: "CP shard", text: "最后按 context parallel group 对 batch 做序列侧切分。", cite: "pretrain_gpt.py get_batch；megatron/core/utils.py get_batch_on_this_cp_rank" },
+    { label: "forward_step", text: "tokens、labels、mask、position_ids 进入模型；loss_mask 被绑定到 loss_func。", cite: "pretrain_gpt.py forward_step" }
+  ],
+  modelForward: [
+    { label: "tokens", text: "forward_step 传 input_ids、position_ids、attention_mask 和 labels。", cite: "pretrain_gpt.py forward_step" },
+    { label: "_preprocess", text: "准备 embedding/decoder input、RoPE 相关张量、sequence offset 与 padding mask。", cite: "megatron/core/models/gpt/gpt_model.py GPTModel.forward" },
+    { label: "TransformerBlock", text: "GPTModel 的 self.decoder 接收 hidden states，并遍历当前 PP rank 上的层。", cite: "gpt_model.py self.decoder；transformer_block.py TransformerBlock.forward" },
+    { label: "Attention", text: "TransformerLayer.forward 首先进入 _forward_attention。", cite: "megatron/core/transformer/transformer_layer.py TransformerLayer.forward" },
+    { label: "MLP / MoE", text: "随后 _forward_mlp；层 spec 决定这里是 dense MLP 还是 MoE module。", cite: "transformer_layer.py；gpt_layer_specs.py dense / MoE module spec" },
+    { label: "Output layer", text: "_postprocess 调用 output_layer 得到 logits；训练、推理的 gather 与 dtype 分支在这里。", cite: "gpt_model.py _postprocess，约 730–940 行" },
+    { label: "Token loss", text: "labels 不为空时 compute_language_model_loss 返回逐 token loss。", cite: "gpt_model.py _postprocess；models/common/language_module/language_module.py" },
+    { label: "Masked reduce", text: "脚本侧 loss_func 用 loss_mask 聚合，准备跨 DP 的报告值与异常检查。", cite: "pretrain_gpt.py loss_func" }
+  ],
+  checkpoint: [
+    { label: "触发", text: "训练循环按 save interval、结束或退出条件调用 save_checkpoint_and_time。", cite: "megatron/training/training.py 训练循环 checkpoint 分支" },
+    { label: "save_checkpoint", text: "训练层入口组合迭代数、模型、优化器、scheduler 等状态并选择格式。", cite: "megatron/training/checkpointing.py save_checkpoint" },
+    { label: "sharded state", text: "distributed 格式通过 model[i].sharded_state_dict 取得每个 rank 的分片描述。", cite: "megatron/training/checkpointing.py generate_state_dict" },
+    { label: "Core save", text: "dist_checkpointing.save 按策略写出分片，而不是要求单卡先拼完整模型。", cite: "megatron/core/dist_checkpointing/serialization.py save" },
+    { label: "发现 checkpoint", text: "恢复时 load_checkpoint 找到目标迭代并建立加载模板。", cite: "megatron/training/checkpointing.py load_checkpoint / _load_base_checkpoint" },
+    { label: "Core load", text: "dist_checkpointing.load 按当前分片模板读取；该模块的目标包括 distributed checkpointing 与 resharding。", cite: "megatron/core/dist_checkpointing/serialization.py load；README Project Structure" },
+    { label: "继续训练", text: "setup_model_and_optimizer 在训练循环开始前恢复模型、优化器与 scheduler 状态。", cite: "megatron/training/training.py setup_model_and_optimizer 中 load_checkpoint" }
+  ],
+  verlData: [
+    { label: "Parquet", text: "RLHFDataset 从 parquet 构建 Hugging Face Dataset，可缓存并过滤过长 prompt。", cite: "verl/utils/dataset/rl_dataset.py RLHFDataset" },
+    { label: "raw_prompt", text: "__getitem__ 返回消息列表、index、工具参数；chat template 移到 AgentLoop。", cite: "rl_dataset.py RLHFDataset.__getitem__" },
+    { label: "UUID", text: "trainer 从 StatefulDataLoader 取一批 prompt，为每条生成 uid。", cite: "trainer/ppo/v1/trainer_base.py _fetch_one_gen_batch" },
+    { label: "prompt tag", text: "TransferQueue 登记 uid，状态从 pending 到 running，再到 finished 或 failure。", cite: "trainer_base.py _submit_batch_to_rollout；agent_loop_tq.py _run_prompt" },
+    { label: "LLM / tools", text: "AgentLoop 为每个 session 生成 response，可多轮调用工具。", cite: "trainer/ppo/v1/agent_loop_tq.py generate_sequences / _run_prompt；experimental/agent_loop" },
+    { label: "trajectory", text: "轨迹键是 uid_session_index；value 包含 prompts、responses、mask、可选 rollout logprob/reward。", cite: "agent_loop_tq.py _agent_loop_postprocess；AgentLoopOutput.as_dict" },
+    { label: "ReplayBuffer", text: "只取 terminal prompt group，返回 KVBatchMeta 的 keys/tags；async 可处理 staleness。", cite: "trainer/ppo/v1/replay_buffer.py ReplayBuffer 类文档与 sample" },
+    { label: "log prob/value", text: "worker 计算 old/ref log prob 与可选 critic value，字段写回 TransferQueue。", cite: "trainer_base.py _compute_old_log_prob/_compute_ref_log_prob/_compute_values" },
+    { label: "advantage", text: "driver 拉 reward、log prob、mask 与可选 value，计算 advantage/return 后写回。", cite: "trainer_base.py _compute_advantage" },
+    { label: "update", text: "critic/actor worker 训练，步末同步新权重到 rollout，然后清理这一批 TQ keys。", cite: "trainer_base.py _update_critic/_update_actor/_fit；各 trainer on_step_end" }
+  ]
+};
+
+const beats = [
+  {
+    title: "先把两个仓库拆开",
+    cite: "Megatron README「About」；verl README 首段；docs/get-started/overview.md",
+    text: "Megatron Core 提供切分后的 Transformer 积木和训练循环所需的并行、优化器、数据组件。Megatron-LM 是包着这些积木的参考训练程序。verl 是强化学习后训练库，Megatron 只是它的训练后端之一，旁边还有 FSDP、vLLM、SGLang。",
+    visual: "split"
+  },
+  {
+    title: "版本不要并成一个数字",
+    cite: "megatron/core/package_info.py；verl/pyproject.toml [tool.uv.sources]；README 徽章",
+    text: "本地 Megatron 树的 package_info 是 0.21.0。verl 安装的 git 标签是 core_v0.19.2，dependency-metadata 写 version 0.19.2。Megatron README 徽章仍写 release 0.19.0。后面讲到 GPTModel 弃用，只属于这份 0.21 树。",
+    visual: "versions"
+  },
+  {
+    title: "GPT 入口把配置交给 pretrain",
+    cite: "pretrain_gpt.py __main__；training.py pretrain 文档字符串",
+    text: "pretrain_gpt.py 解析参数，做成 PretrainConfigContainer，调用 pretrain。pretrain 的文档字符串把后续写成：初始化 Megatron，搭建模型、优化器和学习率，构建数据，再用 forward_step 训练。",
+    visual: "chain"
+  },
+  {
+    title: "模型在 get_model 里落到 GPU 并包上并行",
+    cite: "training.py get_model；gpt_builders.py gpt_builder；gpt_model.py GPTModel.__init__",
+    text: "流水线的第一段才建嵌入，最后一段才建输出层。默认包 DDP；Megatron-FSDP 走工厂函数，按配置选 V1 或 V2。0.21 的 GPTModel 构造时警告自己已弃用，并指向 HybridModel 迁移文档。hybrid_builder 则要求显式的 ModuleSpec。",
+    visual: "stack"
+  },
+  {
+    title: "卡数是五种并行度的乘积",
+    cite: "docs/user-guide/parallelism-guide.md「Total GPU Count」",
+    text: "文档写 Total GPUs = TP × PP × CP × EP × DP。TP 切一层里的矩阵，PP 按深度切层，CP 切序列，EP 切 MoE expert，DP 切 batch。调度器按 pipeline 与 virtual pipeline 的大小，在三个 forward_backward_* 函数里选一个。",
+    visual: "gpus"
+  },
+  {
+    title: "一个 iteration 是清梯度、前后向、再优化",
+    cite: "training.py train_step；pretrain_gpt.py forward_step；distrib_optimizer.py",
+    text: "train_step 对每个 model chunk 调用 zero_grad_buffer，再 optimizer.zero_grad，然后调用选中的 forward_backward_func。GPT 的 forward_step 取 batch、跑模型，把 loss_func 交回调度器。DistributedOptimizer 把优化器状态按数据并行 rank 切开。",
+    visual: "iter"
+  },
+  {
+    title: "verl 用单控制器串起多段 PPO",
+    cite: "docs/single_controller.rst；main_ppo.py TaskRunnerV1.run；trainer_base.py _step_once",
+    text: "Ray 上的 WorkerGroup 把一次方法调用分到多个 worker。TaskRunnerV1 初始化 TransferQueue 和 V1 trainer，再 fit。_step_once 的注释固定为九步：采样、可选奖励、平衡 batch、old log prob、可选 ref、可选 value、优势、可选 critic 更新、actor 更新。",
+    visual: "ppo"
+  },
+  {
+    title: "Megatron 后端仍调用 Core 的调度器",
+    cite: "verl/.../megatron/transformer_impl.py MegatronEngine；checkpoint_engine/README.md",
+    text: "MegatronEngine 用 mpu.initialize_model_parallel 建网格，用 Megatron-Bridge 从 Hugging Face 配置建模块并加载权重。forward_backward_batch 调用 megatron.core.pipeline_parallel.get_forward_backward_func。更新后的权重经 get_per_tensor_param 导出，由 Checkpoint Engine 同步到推理侧。",
+    visual: "sync"
+  }
+];
+
+const chainSteps = [
+  ["pretrain_gpt.py __main__", "parse_and_validate_args，set_run_config，pretrain"],
+  ["initialize_megatron", "CUDA、进程组、种子；training=True 打开训练期服务"],
+  ["setup_model_and_optimizer", "get_model 或 config builder，再 get_megatron_optimizer"],
+  ["build_train_valid_test_data_iterators", "虚拟流水线时按 vp_stage 各建一份"],
+  ["train", "循环、验证、checkpoint"],
+  ["train_step", "zero_grad，forward_backward_func"],
+  ["pretrain_gpt.forward_step", "get_batch，model(...)，partial(loss_func)"]
+];
+
+const ppoSteps = [
+  "1 从 replay buffer 采样",
+  "2 可选：同卡奖励模型",
+  "3 按数据并行平衡 batch",
+  "4 old_log_prob",
+  "5 可选：ref_log_prob",
+  "6 可选：critic values",
+  "7 advantage 与 return",
+  "8 可选：更新 critic",
+  "9 更新 actor"
+];
+
+const checks = [
+  ["m1", "读 README.md About，分清 Megatron-LM 与 Megatron Core", "README.md"],
+  ["m2", "读 overview.md 的 Megatron Core / Megatron-LM / Megatron Bridge 三节", "docs/get-started/overview.md"],
+  ["m3", "读 parallelism-guide.md 的总表和 Total GPU Count", "docs/user-guide/parallelism-guide.md"],
+  ["m4", "从 pretrain_gpt.py 的 __main__ 跟到 pretrain()", "pretrain_gpt.py"],
+  ["m5", "读 initialize_megatron 的文档字符串和 CUDA 断言", "megatron/training/initialize.py"],
+  ["m6", "在 get_model 里看 pre_process / post_process 与 DDP 分支", "megatron/training/training.py"],
+  ["m7", "对照 ColumnParallelLinear 与 RowParallelLinear 的类文档", "megatron/core/tensor_parallel/layers.py"],
+  ["m8", "看 get_forward_backward_func 的三个返回值", "megatron/core/pipeline_parallel/schedules.py"],
+  ["m9", "读 parallel_state.py 文件头的弃用说明", "megatron/core/parallel_state.py"],
+  ["m10", "用 quickstart 的两卡 mock 脚本对照 run_simple_mcore_train_loop.py", "examples/run_simple_mcore_train_loop.py"],
+  ["m11", "从 preprocess_data.py 跟到 IndexedDatasetBuilder.finalize", "tools/preprocess_data.py"],
+  ["m12", "手写 GPTDataset.__getitem__ 返回的五个主要字段", "megatron/core/datasets/gpt_dataset.py"],
+  ["m13", "从 GPTModel.forward 跟到 TransformerLayer.forward 和 _postprocess", "megatron/core/models/gpt/gpt_model.py"],
+  ["m14", "复述 MoELayer.forward 文档里的四个阶段", "megatron/core/transformer/moe/moe_layer.py"],
+  ["m15", "区分 save_checkpoint 与 dist_checkpointing.serialization.save", "megatron/training/checkpointing.py"],
+  ["v1", "读 verl README 的定位段，以及 2026/11 关于 V1 trainer 的 News", "verl/README.md"],
+  ["v2", "从 main_ppo.py 的 main 跟到 TaskRunnerV1.run", "verl/trainer/main_ppo.py"],
+  ["v3", "读 single_controller.rst 的 Origin 与 generate_sequences 例子", "verl/docs/single_controller.rst"],
+  ["v4", "把 _step_once 的九条注释抄到自己的笔记里", "verl/trainer/ppo/v1/trainer_base.py"],
+  ["v5", "看三种 trainer 类文档：sync、colocate_async、separate_async", "verl/trainer/ppo/v1/"],
+  ["v6", "读 DataProto 类文档，确认 batch 是 TensorDict", "verl/protocol.py"],
+  ["v7", "在 MegatronEngine._init_device_mesh 看 initialize_model_parallel 的参数", "verl/workers/engine/megatron/transformer_impl.py"],
+  ["v8", "在 forward_backward_batch 里找到 get_forward_backward_func 的调用", "同文件约 958 行附近"],
+  ["v9", "读 checkpoint_engine/README.md 的三张 API 和后端表", "verl/checkpoint_engine/README.md"],
+  ["v10", "打开 GRPO Megatron 示例，找到 model_engine=megatron 与 adv_estimator=grpo", "examples/grpo_trainer/run_qwen3_30b_a3b_megatron.sh"],
+  ["v11", "从 RLHFDataset.__getitem__ 跟到 _submit_batch_to_rollout", "verl/utils/dataset/rl_dataset.py；trainer_base.py"],
+  ["v12", "写出 prompt 状态与 trajectory key 格式", "verl/trainer/ppo/v1/replay_buffer.py"],
+  ["v13", "对照两条 reward 路径的 if 条件", "agent_loop.py _compute_score；trainer_base.py _compute_reward_colocate"],
+  ["v14", "为九步表补出 old/ref/value/advantage 字段生产者", "verl/trainer/ppo/v1/trainer_base.py"],
+  ["v15", "解释 separate_async 为什么有 standalone 与 hybrid 两条权重同步", "verl/trainer/ppo/v1/trainer_separate_async.py"]
+];
+
+function el(html) {
+  const t = document.createElement("template");
+  t.innerHTML = html.trim();
+  return t.content.firstChild;
+}
+
+function renderChain(active) {
+  return '<div class="chain">' + chainSteps.map((s, i) =>
+    '<div class="node' + (i <= active ? " on" : "") + '">' + s[0] + "<small>" + s[1] + "</small></div>"
+  ).join("") + "</div>";
+}
+
+function renderSplit() {
+  return '<div class="two"><div class="box"><h3>Megatron-LM</h3><p>参考训练程序。核心库在 megatron/core。</p></div><div class="box"><h3>verl</h3><p>RL 后训练。训练后端可以是 FSDP 或 Megatron。</p></div></div>';
+}
+
+function renderVersions() {
+  return '<div class="chain"><div class="node on">本地 Megatron package_info<small>0.21.0</small></div><div class="node on">verl 锁定的 git tag<small>core_v0.19.2</small></div><div class="node">README 徽章<small>release 0.19.0</small></div></div>';
+}
+
+function renderStack() {
+  return '<div class="chain"><div class="node on">ModuleSpec / layer spec<small>spec_utils.py build_module</small></div><div class="node on">GPTModel 或 HybridModel<small>gpt_builder / hybrid_builder</small></div><div class="node on">Float16Module<small>fp16 或 bf16 时</small></div><div class="node on">DDP 或 Megatron-FSDP 或 Torch FSDP2<small>get_model 的 wrap_with_ddp 分支</small></div></div>';
+}
+
+function renderGpus() {
+  const labels = ["TP0", "TP1", "PP0", "PP1"];
+  return '<p class="mono">示意：2×2×1×1×1 = 4 个逻辑槽，不是物理机。</p><div class="grid" style="grid-template-columns:repeat(2,1fr)">' +
+    labels.map((n, i) => '<div class="cell' + (i < 2 ? " hot" : "") + '">' + n + "</div>").join("") + "</div>";
+}
+
+function renderIter() {
+  const names = ["zero_grad_buffer", "optimizer.zero_grad", "forward_backward_func", "loss_func", "optimizer step"];
+  return '<div class="flow">' + names.map((n, i) => '<div class="chip' + (i < 3 ? " on" : "") + '">' + n + "</div>").join('<span class="arrow">→</span>') + "</div>";
+}
+
+function renderPpo(active) {
+  return '<div class="chain">' + ppoSteps.map((s, i) =>
+    '<div class="node' + (i <= active ? " on" : "") + '">' + s + "</div>"
+  ).join("") + "</div>";
+}
+
+function renderSync() {
+  return '<div class="flow"><div class="chip on">MegatronEngine 训练</div><span class="arrow">→</span><div class="chip on">export_hf_weights</div><span class="arrow">→</span><div class="chip on">CheckpointEngine</div><span class="arrow">→</span><div class="chip">vLLM / SGLang rollout</div></div>';
+}
+
+const visuals = {
+  split: () => renderSplit(),
+  versions: () => renderVersions(),
+  chain: () => renderChain(6),
+  stack: () => renderStack(),
+  gpus: () => renderGpus(),
+  iter: () => renderIter(),
+  ppo: () => renderPpo(8),
+  sync: () => renderSync()
+};
+
+let index = 0;
+let timer = null;
+
+function show(i) {
+  index = (i + beats.length) % beats.length;
+  const b = beats[index];
+  const vis = document.getElementById("visual");
+  const finding = document.getElementById("finding");
+  vis.innerHTML = visuals[b.visual]();
+  vis.classList.remove("pulse");
+  void vis.offsetWidth;
+  vis.classList.add("pulse");
+  finding.innerHTML = "<h3>" + b.title + "</h3><p>" + b.text + "</p><p class='cite'>" + b.cite + "</p>";
+  document.getElementById("bar").style.width = ((index + 1) / beats.length * 100) + "%";
+  document.getElementById("count").textContent = (index + 1) + " / " + beats.length;
+}
+
+function play() {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+    document.getElementById("play").textContent = "播放";
+    return;
+  }
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    show(Math.min(index + 1, beats.length - 1));
+    return;
+  }
+  document.getElementById("play").textContent = "暂停";
+  timer = setInterval(() => {
+    if (index >= beats.length - 1) {
+      clearInterval(timer);
+      timer = null;
+      document.getElementById("play").textContent = "播放";
+      return;
+    }
+    show(index + 1);
+  }, 3200);
+}
+
+document.getElementById("play").addEventListener("click", play);
+document.getElementById("prev").addEventListener("click", () => { if (timer) play(); show(index - 1); });
+document.getElementById("next").addEventListener("click", () => { if (timer) play(); show(index + 1); });
+show(0);
+
+function initTrace(host) {
+  const steps = TRACE_DATA[host.dataset.trace];
+  if (!steps) return;
+  let current = 0;
+  let traceTimer = null;
+  const rail = host.querySelector('[data-role="trace-rail"]');
+  const detail = host.querySelector('[data-role="trace-detail"]');
+  const counter = host.querySelector('[data-role="trace-count"]');
+  const playButton = host.querySelector('[data-action="trace-play"]');
+  rail.style.setProperty("--trace-count", steps.length);
+
+  const buttons = steps.map((step, i) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "trace-step";
+    button.textContent = (i + 1) + ". " + step.label;
+    button.addEventListener("click", () => {
+      if (traceTimer) toggleTrace();
+      render(i);
+    });
+    rail.appendChild(button);
+    return button;
+  });
+
+  function render(i) {
+    current = Math.max(0, Math.min(i, steps.length - 1));
+    buttons.forEach((button, bi) => {
+      button.classList.toggle("active", bi === current);
+      button.classList.toggle("past", bi < current);
+      button.setAttribute("aria-current", bi === current ? "step" : "false");
+    });
+    const step = steps[current];
+    detail.replaceChildren();
+    const heading = document.createElement("h3");
+    const token = document.createElement("span");
+    token.className = "trace-token";
+    heading.appendChild(token);
+    heading.appendChild(document.createTextNode(step.label));
+    detail.appendChild(heading);
+    detail.appendChild(pNode(step.text));
+    const source = document.createElement("p");
+    source.className = "cite";
+    source.textContent = "出处：" + step.cite;
+    detail.appendChild(source);
+    counter.textContent = (current + 1) + " / " + steps.length;
+  }
+
+  function toggleTrace() {
+    if (traceTimer) {
+      clearInterval(traceTimer);
+      traceTimer = null;
+      playButton.textContent = "播放";
+      return;
+    }
+    if (current === steps.length - 1) render(0);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      render(Math.min(current + 1, steps.length - 1));
+      return;
+    }
+    playButton.textContent = "暂停";
+    traceTimer = setInterval(() => {
+      if (current >= steps.length - 1) {
+        clearInterval(traceTimer);
+        traceTimer = null;
+        playButton.textContent = "播放";
+        return;
+      }
+      render(current + 1);
+    }, 2200);
+  }
+
+  playButton.addEventListener("click", toggleTrace);
+  host.querySelector('[data-action="trace-prev"]').addEventListener("click", () => {
+    if (traceTimer) toggleTrace();
+    render(current - 1);
+  });
+  host.querySelector('[data-action="trace-next"]').addEventListener("click", () => {
+    if (traceTimer) toggleTrace();
+    render(current + 1);
+  });
+  render(0);
+}
+
+document.querySelectorAll(".trace[data-trace]").forEach(initTrace);
+
+document.getElementById("static-chain").innerHTML = renderChain(6);
+document.getElementById("ppo-flow").innerHTML = renderPpo(8);
+
+function drawGrid() {
+  const tp = Math.max(1, Number(document.getElementById("tp").value) || 1);
+  const pp = Math.max(1, Number(document.getElementById("pp").value) || 1);
+  const cp = Math.max(1, Number(document.getElementById("cp").value) || 1);
+  const ep = Math.max(1, Number(document.getElementById("ep").value) || 1);
+  const dp = Math.max(1, Number(document.getElementById("dp").value) || 1);
+  const total = tp * pp * cp * ep * dp;
+  document.getElementById("formula").textContent =
+    "TP×PP×CP×EP×DP = " + tp + "×" + pp + "×" + cp + "×" + ep + "×" + dp + " = " + total +
+    "    公式来源：docs/user-guide/parallelism-guide.md";
+  const shown = Math.min(total, 32);
+  const cols = Math.min(8, shown);
+  const grid = document.getElementById("gpu-grid");
+  grid.style.gridTemplateColumns = "repeat(" + cols + ", 1fr)";
+  let html = "";
+  for (let i = 0; i < shown; i++) {
+    const t = i % tp;
+    const p = Math.floor(i / tp) % pp;
+    html += '<div class="cell">r' + i + "<br>T" + t + " P" + p + "</div>";
+  }
+  if (total > shown) html += '<div class="cell">… 共 ' + total + "</div>";
+  grid.innerHTML = html;
+}
+document.getElementById("draw").addEventListener("click", drawGrid);
+["tp", "pp", "cp", "ep", "dp"].forEach(id => document.getElementById(id).addEventListener("change", drawGrid));
+drawGrid();
+
+const DRILLS = {
+  method: [
+    { level: "入门", kind: "feynman", title: "说明你准备怎样用这一页",
+      ask: "向一个没看过仓库的人说明：为什么要先写、再看答案？「对照参考」里你应该寻找什么，而不是寻找什么？",
+      must: ["先用自己的话写下当前理解", "答案用来发现缺口，不是用来替换自己的句子", "缺口要回到出处，而不是再抄一遍答案"],
+      how: "费曼式复述的检查点是「缺了哪句事实」，不是「用词像不像参考答案」。",
+      trap: "把参考答案背下来，合上页面后仍说不出文件名。那是记忆原文，不是发现缺口。",
+      why: "后面每一题都沿用这个规则。先建立用法，避免把习题做成填空。" },
+    { level: "推导", kind: "socratic", title: "比喻能不能当结论",
+      layers: [
+        { q: "页面里的「比喻」框和正文结论，哪一个能写进你的笔记当事实？", a: "只有带来源的正文。比喻框自己写了「不是实现」。" },
+        { q: "如果同事问「流水线是不是真的像后厨」，你下一句应该补上什么？", a: "补上调度函数名：有虚拟流水线时是 forward_backward_pipelining_with_interleaving，否则是 without_interleaving。比喻只帮助记住方向。" }
+      ],
+      how: "先分开「帮助想象的句子」和「可被文件核对的句子」，再要求把比喻落回函数名。",
+      trap: "用比喻回答「代码怎么分支」，却不提 get_forward_backward_func。",
+      why: "巩固证据边界：生动可以，但不能代替出处。" }
+  ],
+  scope: [
+    { level: "入门", kind: "feynman", title: "三个数字为什么不能并成一个",
+      ask: "不看表格，说明 0.21.0、release 0.19.0、core_v0.19.2 各出现在哪个文件，以及混用会造成什么具体误判。",
+      must: ["0.21.0 在 package_info.py 的 MAJOR/MINOR/PATCH", "0.19.0 是 README 徽章", "core_v0.19.2 是 verl pyproject 的 git tag", "不能把 0.21 的 GPTModel 弃用当成 verl 运行时已经迁移"],
+      how: "按「文件 → 数字 → 误判」三列写。数字本身不重要，重要的是它约束哪一棵树。",
+      trap: "说「项目大概是 0.19」。三个出处被抹平后，HybridModel 与 GPTModel 的差异无法判断。",
+      why: "这是全篇的前提。后面凡是跨仓库的结论都要先过这一题。" },
+    { level: "推导", kind: "socratic", title: "verl 报错找不到 HybridModel 时先查什么",
+      layers: [
+        { q: "报错发生在 verl 进程里。你第一眼该打开 Megatron 本地树，还是 verl 的 pyproject？", a: "先打开 verl/pyproject.toml 的 [tool.uv.sources]，因为运行的是 verl 安装到环境里的那份 Megatron，不是旁边工作区未安装的树。" },
+        { q: "标签是 core_v0.19.2。本地树的 GPTModel 弃用警告还能不能解释这个报错？", a: "不能直接解释。弃用警告属于 0.21.0 这份树。0.19.2 里有没有 HybridModel，要看那个标签的代码，而不是看旁边的工作区。" }
+      ],
+      how: "从「谁在运行」推到「谁的依赖锁」，再否定用另一棵树的警告当证据。",
+      trap: "在本地 0.21 里搜到 HybridModel 就认为 verl 应该用它。",
+      why: "把版本边界变成排错顺序，而不只是记住三个数字。" },
+    { level: "综合", kind: "feynman", title: "一句话区分两套证据",
+      ask: "写两句模板，分别用于「描述 Megatron 内部」和「描述 verl 如何调用」。每句都要带上你允许使用的代码树。",
+      must: ["Megatron 内部以本地 Megatron-LM 树为准", "verl 的调用以 verl 源码中的 import 和函数调用为准", "两句都不把 0.21 的新 API 写进 verl 的运行时"],
+      how: "模板比例子难，因为你要说出规则而不是复述一个事实。",
+      trap: "两句都写成「看最新代码」。最新对两个目录不是同一个提交。",
+      why: "以后读到冲突文档（例如 model_engine.rst 仍写 GPTModel）时，用这个模板决定信哪边。" }
+  ],
+  primer: [
+    { level: "入门", kind: "feynman", title: "用厨房以外的话说清三种切法",
+      ask: "假设听众只写过单卡 PyTorch。用你自己的话区分：数据并行切的是什么，张量并行切的是什么，流水线切的是什么。每种切法举出本页点名的一个代码或文档位置。",
+      must: ["DP 切 batch，文档策略表", "TP 切单层矩阵，ColumnParallelLinear / RowParallelLinear", "PP 按深度切层，pipeline-model-parallel-size 与调度函数"],
+      how: "每个概念绑一个仓库位置，避免只背教科书定义。",
+      trap: "把三种都说成「把模型复制到多张卡」。那只对标准 DDP 成立，对 TP/PP 不成立。",
+      why: "后面的公式 TP×PP×CP×EP×DP 只有在这三种切法不互相替代时才说得通。" },
+    { level: "推导", kind: "socratic", title: "微批次和全局 batch 为什么本页不写换算公式",
+      layers: [
+        { q: "用户指南的例子里同时出现了哪两个 batch 参数？", a: "--micro-batch-size 1 与 --global-batch-size 512，在 LLaMA-3 70B 的示例命令里。" },
+        { q: "train_step 用哪个函数决定这一轮跑多少次前向？", a: "get_num_microbatches()。" },
+        { q: "既然两个参数都在，为什么页面拒绝写出 global = micro × DP × 微批次数？", a: "因为本页没有打开计算这个数的函数。看见两个参数名，不等于已经读过它们的关系式。" }
+      ],
+      how: "前两问收集页面里真正出现的名字，第三问把「没读过」变成主动的停笔。",
+      trap: "用其他项目的经验把公式填上，并写成 Megatron 的文档原句。",
+      why: "训练「看见相关名词就停下来找函数」，这是读这个仓库时最有用的习惯。" },
+    { level: "综合", kind: "feynman", title: "进程组为什么要传进去",
+      ask: "向同事解释：parallel_state 里的全局组和 ProcessGroupCollection 解决的是同一类问题中的哪一个麻烦？0.21 与 0.23 在这件麻烦上有什么不同？",
+      must: ["两者都是进程组的持有方式", "全局组只有一张网格，第二套并行会拿错", "0.21 起缺失参数会警告，0.23 计划移除回退"],
+      how: "用「一张排班表对多张」的麻烦来组织，再落到版本常量。",
+      trap: "说成「新类只是把函数改了个名字」。文档写的是行为差异：拿错网格或未初始化就失败。",
+      why: "把背景里的 process group 接到 Megatron 正在进行的 API 迁移上。" }
+  ],
+  goals: [
+    { level: "入门", kind: "feynman", title: "两个 README 的第一职责",
+      ask: "各用不超过三句说明 Megatron Core、Megatron-LM、verl 分别给谁用。不要用「高效」「灵活」这类没有出处的形容词代替文档里的对象。",
+      must: ["Core 是可组合库：积木、TP/PP/DP/EP/CP、混合精度", "Megatron-LM 是带脚本的参考实现，文档称它是进入 Core 的入口", "verl 是 RL 后训练，接 FSDP、Megatron、vLLM、SGLang"],
+      how: "从 README 和 overview 的「Best for / What you get」里抽对象，不抽宣传句。",
+      trap: "把 Megatron-LM 说成只是一篇论文的代码，而忽略 overview 里「参考实现 + 训练脚本」。",
+      why: "目录和入口脚本都是从这个职责切分长出来的。" },
+    { level: "推导", kind: "socratic", title: "train_rl.py 算不算 verl",
+      layers: [
+        { q: "train_rl.py 调用的训练主函数来自哪个包？", a: "megatron.training.pretrain。它还 import 了 megatron.rl.rl_utils.calculate_grpo_loss。" },
+        { q: "verl 的 PPO 入口调用的是这个 pretrain 吗？", a: "不是。verl 从 main_ppo.py 进入 TaskRunnerV1 和 PPOTrainer。" },
+        { q: "两边都出现 GRPO，能否说明它们是同一条调用链？", a: "不能。同名算法可以有两套驱动。要看谁调用谁，而不是关键词是否相同。" }
+      ],
+      how: "用 import 而不是算法名字判定归属。",
+      trap: "在 Megatron 仓库搜到 GRPO 就认为 verl 的训练循环在这里。",
+      why: "防止把「仓库里有 RL」和「verl 的 trainer」焊在一起。" }
+  ],
+  tree: [
+    { level: "入门", kind: "feynman", title: "给一条路径贴上角色",
+      ask: "从下面任选四个路径，每个用「库 / 入口 / 适配层」之一标注，并说你会在什么问题上打开它：pretrain_gpt.py、megatron/core/pipeline_parallel/schedules.py、verl/trainer/main_ppo.py、verl/workers/engine/megatron/transformer_impl.py。",
+      must: ["pretrain_gpt.py 是 Megatron 入口", "schedules.py 是 Core 库里的调度", "main_ppo.py 是 verl 入口", "transformer_impl.py 是 verl 对 Megatron 的适配"],
+      how: "角色词限制你不能把四个文件都叫成「训练代码」。",
+      trap: "把 transformer_impl.py 说成 Megatron 核心。它在 verl 树里，调用 Core，但不是 Core。",
+      why: "搜索结果一多，角色比文件名更能决定先打开谁。" },
+    { level: "推导", kind: "socratic", title: "想改损失，该进哪个仓库",
+      layers: [
+        { q: "损失如果是预训练的下一个 token 交叉熵，第一候选文件是哪个？", a: "pretrain_gpt.py 的 loss_func，由 forward_step 用 partial 交回调度器。" },
+        { q: "损失如果是 PPO 的策略损失，第一候选在哪？", a: "verl 侧。core_algos.py 有 policy loss 注册表；引擎通过 BaseEngine.forward_backward_batch 接收 loss_function。具体包装还在 verl/workers/utils/losses.py 的 ppo_loss，本页正文点了注册表和引擎接口。" },
+        { q: "为什么不能只改 Megatron 的 loss_func 就改变 verl 的 PPO？", a: "verl 的 MegatronEngine 自己调用 get_forward_backward_func，传入的 loss 来自 verl 的训练步，不经过 pretrain_gpt.py。" }
+      ],
+      how: "先按任务选仓库，再按调用方向确认损失从谁传入。第三问的要点是 verl 不走 pretrain_gpt.py。ppo_loss 的文件本页类表没有单列，若你的答案只写到 core_algos 的注册表，也已经抓住归属。",
+      trap: "认为全仓库只有一个 loss_func。",
+      why: "把目录角色用在「我要改哪」这种真实问题上。" }
+  ],
+  "mcore-run": [
+    { level: "入门", kind: "feynman", title: "从命令到第一次前向",
+      ask: "按发生顺序说出 pretrain_gpt.py 启动后的五步，每步一个函数名。不要把优化器步和初始化写反。",
+      must: ["parse_and_validate_args 或 set_run_config 之后调用 pretrain", "initialize_megatron", "setup_model_and_optimizer", "数据迭代器", "train 再到 train_step"],
+      how: "对照播放器里的链，用自己的动词重讲，而不是照抄节点标题。",
+      trap: "把搭建模型放在 initialize_megatron 之前。文档字符串的顺序是先初始化，再模型，再数据，再训练。",
+      why: "这是 Megatron 侧的主干。后面所有类都挂在这五步的某一步上。" },
+    { level: "推导", kind: "socratic", title: "中间流水线 rank 的迭代器",
+      layers: [
+        { q: "get_batch 在什么条件下直接返回 None，不去 next(data_iterator)？", a: "不是第一段也不是最后一段，本 rank 不承担 MTP，并且没有 cu_seqlens。" },
+        { q: "即便在头尾段，是不是每个 TP rank 都读数据集？", a: "不是。代码只在 tp_rank == 0 时 next，再经 get_batch_on_this_tp_rank 广播。" },
+        { q: "所以「DP 才切数据」这句话还要补上什么？", a: "同一 TP 组里只有一个 rank 读迭代器；流水线中段甚至不读。切数据的不只是 DP 这个名字。" }
+      ],
+      how: "从 if 条件读出谁碰数据，再修正过于整齐的口号。",
+      trap: "认为每个 GPU 进程都会执行 next(data_iterator)。",
+      why: "这是预训练数据流里最容易在脑内画错的一笔。" },
+    { level: "综合", kind: "feynman", title: "mock 脚本证明了什么",
+      ask: "examples/run_simple_mcore_train_loop.py 没有调用 pretrain()。它仍然怎样碰到 Megatron Core？它不能代替 pretrain_gpt.py 证明哪一类事情？",
+      must: ["它调用 initialize_model_parallel、GPTModel、get_forward_backward_func、MockGPTDataset", "它证明最小分布式循环能建起来", "它不覆盖 pretrain() 里的配置容器、checkpoint、真实数据预处理"],
+      how: "先列它调用的 Core 符号，再列它没进入的训练主程序。",
+      trap: "跑通两卡 mock 就认为已经走完 README 里的预训练程序。quickstart 把这个脚本放在正式例子之前，角色是检查环境。",
+      why: "区分「环境通了」和「训练入口读懂了」。" }
+  ],
+  model: [
+    { level: "入门", kind: "feynman", title: "pre_process 到底开关什么",
+      ask: "用流水线工位解释 get_model 里的 pre_process 与 post_process。哪一个 rank 会建嵌入，哪一个会建输出？虚拟流水线打开时这个判断多了什么？",
+      must: ["第一段流水线 pre_process 为真，负责嵌入", "最后一段 post_process 为真，负责输出", "有虚拟阶段时还要同时是对应的第一个或最后一个 vp stage"],
+      how: "先讲无虚拟流水线，再加 vp_stage 这个与条件。",
+      trap: "说每张卡都有一份完整的词嵌入。get_model 正是为了避免这一点。",
+      why: "模型怎么搭的第一刀是流水线阶段，不是层类型。" },
+    { level: "推导", kind: "socratic", title: "为什么 Hybrid 比 GPT 更挑 spec",
+      layers: [
+        { q: "gpt_builder 在没有 --spec 时还能怎样选层？", a: "按 experimental attention、专家数、异构配置或是否使用 Transformer Engine 选择现成 spec。" },
+        { q: "hybrid_builder 在没有 --spec 且不是 inference_optimized 时做什么？", a: "raise ValueError，要求提供静态 ModuleSpec。" },
+        { q: "0.21 的 GPTModel 构造函数额外警告了什么，这警告属于哪棵树？", a: "警告 GPTModel 已弃用并指向 hybrid 迁移文档。这是本地 0.21 树，不是 verl 锁定的 0.19.2。" }
+      ],
+      how: "对比两个 builder 的分支，最后把弃用警告关回版本边界。",
+      trap: "看到弃用警告就在 verl 脚本里把模型类换成 HybridModel。",
+      why: "spec 是这个仓库拼模型的方式；版本决定你能不能在 verl 里照做。" },
+    { level: "综合", kind: "feynman", title: "列并行的一句话",
+      ask: "只根据 ColumnParallelLinear 的类文档，说明权重 A 沿哪一维切开、单卡算出的 Y 是什么、gather_output 为真时多了哪一步。不要补充文档没写的核函数名。",
+      must: ["Y = XA + b", "A 沿第二维分成 A_1…A_p", "单卡 Y_i = X A_i", "gather_output 时 all-gather 得到完整 Y"],
+      how: "把文档里的公式改写成口语，符号保持不变。",
+      trap: "把列并行说成「把序列长度切开」。切开序列是文档里的 sequence parallel / context parallel，不是这一类的定义。",
+      why: "TP 的代码入口就是这两个 Linear。公式对上了，后面的通信才有所指。" }
+  ],
+  parallel: [
+    { level: "入门", kind: "feynman", title: "乘积里的每一项",
+      ask: "写出总 GPU 数公式，并为 TP、PP、CP、EP、DP 各给一个「什么时候文档建议用它」的短句。EP 与 TP 同时打开时文档多要求什么？",
+      must: ["Total GPUs = TP × PP × CP × EP × DP", "TP 大层，PP 深层，CP 长序列，EP 是 MoE，DP 是 batch", "TP+EP 必须开 sequence parallel"],
+      how: "公式一行，五个短句，再加一条约束。全部能在 parallelism-guide.md 对上。",
+      trap: "漏掉 EP，把世界大小只写成 TP×PP×DP。用户指南的公式包含 CP 和 EP。",
+      why: "这是并行章的全部骨架。计算器只是把这行乘法画出来。" },
+    { level: "推导", kind: "socratic", title: "调度函数三选一",
+      layers: [
+        { q: "pp_size 等于 1 时返回哪个函数？", a: "forward_backward_no_pipelining。" },
+        { q: "pp_size 大于 1 且 vp_size 不是 None 时呢？是 None 时呢？", a: "不是 None：forward_backward_pipelining_with_interleaving。是 None：without_interleaving。" },
+        { q: "无流水线实现为什么断言模型列表长度为 1？", a: "它的文档和断言写明：non-pipeline schedule 不支持 model chunking。虚拟流水线的多个 chunk 不能走这条路径。" }
+      ],
+      how: "按 get_forward_backward_func 的 if 顺序问，不按论文图问。",
+      trap: "只要开了 PP 就认为一定是交错 1F1B。交错还要看虚拟流水线大小是不是 None。",
+      why: "把命令行上的两个 size 翻译成一个函数名。" },
+    { level: "综合", kind: "feynman", title: "64 卡例子怎么乘出来",
+      ask: "文档中的 LLaMA-3 70B 例子写 TP=4、PP=4、CP=2、DP=2。请心算 GPU 数，并说明 EP 为什么是 1 却可以不出现在那条 torchrun 命令的四个 flag 里。你的算式必须和文档同一行注释一致。",
+      must: ["4×4×2×2 = 64", "注释写的是 TP、PP、CP、DP", "EP 未在该命令中设置；公式里的 EP 在这个例子中取 1，文档表格对 LLaMA-3 70B 的 EP 列也是 1"],
+      how: "先复述文档注释里的乘法，再说明这个例子不是 MoE，所以 EP 保持 1。若文档命令没有显式 --expert-model-parallel-size，不要假装它写过。",
+      trap: "为了凑 64 而自己发明一个 EP。64 已经由四个数乘出。",
+      why: "练习把表格、公式和示例命令读成同一件事。" }
+  ],
+  step: [
+    { level: "入门", kind: "feynman", title: "一次 train_step 的骨架",
+      ask: "按代码顺序说出 train_step 在调用 forward_backward_func 之前对梯度做了什么，以及 forward_step 返回的两样东西各是什么。",
+      must: ["每个 model chunk zero_grad_buffer", "optimizer.zero_grad", "返回值是模型输出和 partial(loss_func, ...)"],
+      how: "只讲这一层，不把优化器状态切分混进来。",
+      trap: "说成「PyTorch 里 loss.backward() 由 forward_step 直接调用」。在这条路径上，反向在调度函数里，forward_step 只交回损失闭包。",
+      why: "这是 iteration 章和模型章的接口。" },
+    { level: "推导", kind: "socratic", title: "尖峰损失的 10 倍是谁的规则",
+      layers: [
+        { q: "SPIKY_LOSS_FACTOR 定义在哪个文件，数值是多少？", a: "pretrain_gpt.py，等于 10。" },
+        { q: "它比较的是什么？", a: "文件注释写：尖峰损失是已观测最大损失的 10 倍。检查发生在 loss_func 路径上。" },
+        { q: "能不能把这个 10 说成 HybridModel 或 verl PPO 的默认值？", a: "不能。常量在 GPT 预训练脚本里。另一个脚本可以有自己的阈值。train_rl.py 里另有 SPIKY_LOSS_PERC = 0.2，本页读到过这个不同的常量。" }
+      ],
+      how: "先定位常量，再拒绝把一个脚本的魔数推广到所有入口。",
+      trap: "在 verl 的配置里寻找同一个 10。",
+      why: "区分模型库的默认值和某个入口脚本的诊断规则。" },
+    { level: "综合", kind: "feynman", title: "优化器状态切在哪里",
+      ask: "DistributedOptimizer 的文档说它省的是哪一类显存？切分是否保证落在参数边界上？这件事发生在 train_step 的哪一侧（前向里还是优化器对象里）？",
+      must: ["省的是优化器状态，如 momentum 和 variance", "按 DP 组切分梯度缓冲，不保证对齐参数边界", "它是优化器对象的行为，不是 forward_step 里的张量切片"],
+      how: "用类文档的原意回答，再把时间点放在 optimizer 而不是 forward。",
+      trap: "把它说成 ZeRO 的某一个级别。ZeRO-1/2/3 的对应关系写在 parallelism-guide 的 FSDP 策略上，DistributedOptimizer 的类文档写的是分片优化器状态，不要自行编级别号。",
+      why: "把「一次 iteration」里的优化器步从「一次矩阵乘」里分离开。" }
+  ],
+  classes: [
+    { level: "入门", kind: "feynman", title: "挑五个名字排成调用链",
+      ask: "从类表里选五个，排成「入口 → 训练主程序 → 调度 → 层或优化器 → 若是 verl 则再加引擎」。每个名字只允许出现在它真实所属的仓库。",
+      must: ["pretrain 或 PPOTrainer 在前", "get_forward_backward_func 在 Megatron Core", "MegatronEngine 在 verl 且调用 Core", "MoE 搬运类的真实名字是 MoEAllGatherTokenDispatcher、MoEAlltoAllTokenDispatcher、MoEFlexTokenDispatcher"],
+      how: "排顺序比下定义难，因为顺序会暴露谁包含谁。",
+      trap: "发明一个 MoEDispatcher 总类。文件里是三个具体类。",
+      why: "类表很长，调用链能防止平均用力。" },
+    { level: "推导", kind: "socratic", title: "DataProto 的三格",
+      layers: [
+        { q: "类文档说 batch 的类型是什么？", a: "TensorDict。同 batch size 的张量放这里。" },
+        { q: "放不进这格的数组放哪？说明放哪？", a: "non_tensor_batch 与 meta_info。" },
+        { q: "为什么 worker 之间要有这个协议，而不是直接传一个 dict？", a: "single_controller 文档的动机是：一次逻辑调用要打到多个 rank，还要收集结果。DataProto 给拆分和收集一个稳定的托盘。文档把调试中间张量也列为设计原因。" }
+      ],
+      how: "先背结构，再问结构为什么存在于单控制器里。",
+      trap: "把 meta_info 说成梯度。文档写的是字典里的说明信息，梯度在训练引擎里。",
+      why: "verl 侧几乎所有阶段都用这个托盘或后来的 TransferQueue 元数据。先认清旧协议的三格。" }
+  ],
+  env: [
+    { level: "入门", kind: "feynman", title: "两份 Python 约束的交集",
+      ask: "只根据两份 pyproject 的 requires-python，说明若要在同一个解释器里同时满足两边，版本应落在哪里。请把这句标成你的推论，而不是 README 原句。",
+      must: ["Megatron >=3.12", "verl >=3.10 且 <3.13", "交集是 3.12", "明确这是推论"],
+      how: "把两段区间画在一条线上，再取重叠。",
+      trap: "说「Python 3 即可」，或只引用 verl 的 3.10 下限而忽略上界。",
+      why: "环境章的核心不是包名清单，而是约束会互相裁剪。" },
+    { level: "推导", kind: "socratic", title: "Mac 上能读到哪一步",
+      layers: [
+        { q: "initialize_megatron 在 allow_no_cuda 为假时断言什么？", a: "torch.cuda.is_available()，失败信息是 Megatron requires CUDA。" },
+        { q: "这份 HTML 导读需不需要通过这个断言？", a: "不需要。它只引用文件。训练入口需要。" },
+        { q: "verl 的 GRPO Megatron 示例在 GPU 上怎样选择依赖 extra？", a: "当推理后端是 vllm 或 sglang 时，用 uv run --extra 对应后端 --extra megatron。" }
+      ],
+      how: "把「能读」和「能跑」分成两问，第三问落到真实脚本。",
+      trap: "认为装上 megatron-core 的 PyPI 包就等于 quickstart 的 NGC 容器环境。技能文档写明 CUDA、NCCL、Transformer Engine 以容器为准。",
+      why: "避免在没有 CUDA 的机器上把导入失败误判成概念没懂。" },
+    { level: "综合", kind: "feynman", title: "torch 版本为什么会对不上",
+      ask: "Megatron 的依赖下限和 verl megatron extra 注释里的 torch 版本各是什么？「verl 使用 Megatron」是否表示两边 torch 版本字符串相同？",
+      must: ["Megatron 声明 torch>=2.6.0", "verl 文件头注释写各后端 torch==2.13.0", "能同时安装不等于两边的版本声明写成同一个字符串"],
+      how: "引用两处原文，再拒绝把下限当成锁定版本。",
+      trap: "在 verl 环境里看到 2.13 就回头改写 Megatron 的 pyproject。那是另一份锁。",
+      why: "和环境交集题同一技能：读约束，不读愿望。" }
+  ],
+  verl: [
+    { level: "入门", kind: "feynman", title: "前台与工人",
+      ask: "用自己的话说明 WorkerGroup 和 @register 各自解决 Ray 的哪一个限制。再说明 sync 与 separate_async 在「卡放在哪」上的差别。",
+      must: ["Ray 默认一次方法调用对一个 actor，WorkerGroup 把它收成一组", "register 记下 dispatch 与 execute，绑定到拆分和收集函数", "sync 同卡且关闭 partial rollout", "separate_async 训练与 rollout 分开，并拒绝 naive checkpoint backend"],
+      how: "先讲机制，再讲三种摆法里的两端，中间的 colocate_async 可以一句带过：同卡但允许 partial rollout。",
+      trap: "把 WorkerGroup 说成数据并行组。它是 verl 的进程编排，不是 Megatron 的 DP process group。",
+      why: "verl 骨架章的全部内容就是编排，不是另一套 Transformer。" },
+    { level: "推导", kind: "socratic", title: "从 shell 到 fit",
+      layers: [
+        { q: "Hydra 入口函数叫什么，默认配置文件叫什么？", a: "main，配置名 ppo_trainer，即 verl/trainer/config/ppo_trainer.yaml。" },
+        { q: "TaskRunnerV1.run 在创建训练器之前强制打开了什么？", a: "config.transfer_queue.enable = True，并 tq.init。" },
+        { q: "trainer_mode 这个字符串怎样变成类？", a: "get_trainer_cls(config.trainer.v1.trainer_mode)。sync、colocate_async、separate_async 用 register_trainer 注册。" }
+      ],
+      how: "沿着 main → run_ppo → TaskRunnerV1.run → get_trainer_cls 问，不跳进算法。",
+      trap: "认为配置文件里的 adv_estimator 决定了用哪个 Trainer 类。Trainer 类由 trainer_mode 决定，优势估计是算法字段。",
+      why: "把启动链和算法名字解开。" },
+    { level: "综合", kind: "feynman", title: "为什么 separate_async 拒绝 naive",
+      ask: "先用 checkpoint README 的表说明 naive 的拓扑和适用场景，再说明 separate_async 的类文档要求训练与 rollout 分离。两句合在一起，naive 为什么被断言拒绝？",
+      must: ["naive 表中写的是同卡、on-policy、all_gather", "separate_async 写训练与 rollout 分开", "分开的场景表中对应 nccl/nixl/mooncake 等，代码断言 backend != naive"],
+      how: "用 README 的「适用」列对齐类文档的摆法，而不是评价哪种通信更快。",
+      trap: "回答「naive 太慢」。代码拒绝它是因为摆法不匹配，README 把 naive 标成同卡场景。速度不是这条断言的理由。",
+      why: "把骨架章的摆法和后面的权重同步接上。" }
+  ],
+  ppo: [
+    { level: "入门", kind: "feynman", title: "九步里哪些可以不发生",
+      ask: "按 _step_once 的顺序讲九步，并指出哪三步被 if 包住、因此日志里可能没有。计时器名字用代码里的字符串。",
+      must: ["gen、balance、old_log_prob、adv、update_actor 这条主干", "reward、ref、values、update_critic 取决于是否启用对应模型", "update_actor 还要求 global_steps 已过 critic_warmup"],
+      how: "先按注释 1 到 9 排，再在可选步旁边写条件。代码里奖励步的条件是 reward loop 没有独立 worker handles；ref 看 use_reference_policy；value 和 critic 更新看 use_critic。",
+      trap: "把九步说成每次都会执行。注释里的 OPTIONAL 就是反例。",
+      why: "PPO 章的核心不是背公式，而是看清数据在哪一步被加上哪个字段。" },
+    { level: "推导", kind: "socratic", title: "old log prob 为什么在更新之前",
+      layers: [
+        { q: "采样发生在更新之前还是之后？依据是步骤编号。", a: "之前。第 1 步采样，第 9 步才更新 actor。" },
+        { q: "第 4 步的 old_log_prob 若放到第 9 步之后再算，比值还代表什么？", a: "PPO 需要的是产生这条样本时的策略概率相对当前策略的比。更新后再算，旧概率已经不是采样时的策略。背景见 Schulman 等的 PPO 论文；仓库里这一步的位置是 _step_once 的顺序。" },
+        { q: "GRPO 示例把 adv_estimator 改成 grpo，会不会删掉第 4 步？", a: "不会。第 4 步不在优势估计的分支里。改的是第 7 步用哪个估计函数。默认 yaml 是 gae，示例脚本覆盖为 grpo。" }
+      ],
+      how: "用步骤编号推导顺序的必要性，再把算法名字放回第 7 步。",
+      trap: "认为换 GRPO 就是换一整条 trainer。示例仍走 main_ppo，只改 adv_estimator 和 model_engine。",
+      why: "把「算法名」嵌回九步中的正确一步。" },
+    { level: "综合", kind: "feynman", title: "同卡时显存让给谁",
+      ask: "sync 训练器在 on_sample_end 和 on_step_end 各调用 checkpoint manager 的什么？用「同一批 GPU 上一会儿生成、一会儿训练」解释这两个调用的方向。",
+      must: ["on_sample_end 调用 sleep_replicas", "on_step_end 调用 update_weights", "生成结束睡觉，是为了把权重和 KV cache 让出；步尾再把训练后的权重推回推理副本"],
+      how: "先对函数名，再解释方向：睡觉在采样后，推权重在更新后。类文档写 sync 是同卡。",
+      trap: "把 update_weights 放在采样前就结束讲解。初始化结束时确实也会 update_weights 一次，但每个训练步的推送在 on_step_end，也就是更新之后。",
+      why: "九步是逻辑顺序；同卡摆法还要加上显存上的让出和推回。" }
+  ],
+  bridge: [
+    { level: "入门", kind: "feynman", title: "verl 的 Megatron 引擎做了三件 Megatron 的事",
+      ask: "说出 MegatronEngine 里三处对 Megatron Core 或 Bridge 的具体调用：建网格、建模块并加载 HF 权重、跑前后向。每个调用一个函数名。",
+      must: ["mpu.initialize_model_parallel", "AutoBridge.from_hf_pretrained 以及 make_megatron_module / load_hf_weights", "get_forward_backward_func 的返回值被调用"],
+      how: "三件事对应 _init_device_mesh、initialize、forward_backward_batch。",
+      trap: "说「引擎内部调用了 pretrain()」。没有。它复用 Core 的并行初始化和调度，不进入 Megatron 的预训练主程序。",
+      why: "这是两个仓库真正咬合的三个点。" },
+    { level: "推导", kind: "socratic", title: "权重为什么要先变成 HF 名字",
+      layers: [
+        { q: "get_per_tensor_param 最终调用 bridge 的哪个导出？", a: "export_hf_weights，LoRA 适配器场景下可以是 export_adapter_weights。" },
+        { q: "rollout 侧的 README 写 vLLM、SGLang、HF Transformers 负责生成。它们认识的是 Megatron 的分片参数名，还是 HF 张量名？", a: "verl 的集成描述是接现有推理引擎和 Hugging Face 模型。导出函数名叫 export_hf_weights，说明离开训练侧时走的是 HF 命名的张量流。" },
+        { q: "Checkpoint Engine 的三个统一动词是什么？naive 与 nccl 在表里的差别是拓扑，不是动词。", a: "send_weights、receive_weights、get_weights。naive 是同卡 all_gather；nccl 表写 all_gather+broadcast，用于拆开的固定集群。" }
+      ],
+      how: "从导出函数的名字推到推理引擎要的布局，再把搬运动词和拓扑分开。",
+      trap: "认为 vLLM 直接读取 Megatron 的 TP 分片。至少在这条导出路径上，代码先做 HF 导出。",
+      why: "权重同步是 verl 使用 Megatron 时多出来的一整段，预训练脚本里没有这段。" },
+    { level: "综合", kind: "feynman", title: "把两条边界说给未来的自己",
+      ask: "写一段不超过 120 字的备忘：训练时前后向进入哪个函数；权重更新后离开训练进程时经过哪两个组件；为什么不能根据本地 0.21 的弃用警告去改 verl 的模型类。",
+      must: ["get_forward_backward_func", "bridge 导出与 CheckpointEngine", "verl 锁 core_v0.19.2，弃用警告在 0.21"],
+      how: "三段式：进 Core、出到推理、版本不要混。字数限制迫使你丢掉形容词。",
+      trap: "备忘里只有「Megatron 后端很快」。没有函数名的备忘无法用来导航代码。",
+      why: "这是全篇的收束题：两个仓库、一次前后向、一次权重交接、一个版本陷阱。" }
+  ],
+  "mcore-data": [
+    { level: "入门", kind: "feynman", title: "货仓、订单与 batch",
+      ask: "不用「数据管道」四个字概括，逐项说明 IndexedDataset、GPTDataset、MegatronPretrainingSampler、get_batch 各把输入变成什么。",
+      must: ["IndexedDataset 用 .bin/.idx 提供 token 序列与元数据", "GPTDataset 生成 tokens、右移 labels、attention/loss mask 与 position ids", "sampler 按 DP rank 分配索引", "get_batch 由 TP rank 0 取迭代器并广播，再做 CP 切分"],
+      how: "每个对象写成「输入 → 输出」，不要写抽象形容词。",
+      trap: "说 DataLoader 直接读取 JSONL。训练期高层数据集的底层已经是 IndexedDataset。",
+      why: "把离线预处理、样本构造与并行取 batch 三段分开。" },
+    { level: "推导", kind: "socratic", title: "为什么所有 rank 都要调用 builder，却不是所有 rank 都建数据",
+      layers: [
+        { q: "datasets/readme.md 对 BlendedMegatronDatasetBuilder 的 NB 写了什么？", a: "所有 rank 都应尝试 build，否则程序可能挂住。" },
+        { q: "哪个谓词决定当前 rank 是否真正 follow through？", a: "providers.py 的 is_dataset_built_on_rank_explicit / is_dataset_built_on_rank。" },
+        { q: "常规 GPT 数据集在哪些 rank 真正构建？", a: "只有 TP rank 0；并且在 PP 首段、末段与 MTP rank。序列打包或 packing scheduler 是例外，会在每个 PP stage 构建。" }
+      ],
+      must: ["所有 rank 调 builder", "谓词控制实际构建", "TP rank 0 与 PP 首末/MTP 条件", "packing 是例外"],
+      how: "先接受「调用」与「实际建」是两个动作，再读谓词的早返回。",
+      trap: "只让 rank 0 调 builder。文档明确说这可能导致 hang。",
+      why: "分布式数据初始化的同步要求比单机 DataLoader 多一层。" },
+    { level: "综合", kind: "feynman", title: "padding 为什么不计入 loss",
+      ask: "从 GPTDataset.__getitem__ 解释 padding token 在 loss_mask、tokens 和 labels 上分别发生什么；再说明这一步和 pretrain_gpt.loss_func 的关系。",
+      must: ["labels 等于 pad id 的位置把 loss_mask 置 0", "tokens/labels 中 pad id 改成 0 以便 embedding 使用", "loss_func 用 loss_mask 聚合逐 token loss"],
+      how: "按代码顺序：先生成 mask，再处理 pad，再到脚本侧聚合。",
+      trap: "说 padding token 被从序列物理删除。这里的代码保留位置，只把 loss 屏蔽。",
+      why: "把 dataset 层的张量处理和训练脚本的损失聚合接起来。" }
+  ],
+  "inside-layer": [
+    { level: "入门", kind: "feynman", title: "一条 token 的前向路线",
+      ask: "按顺序复述从 pretrain_gpt.forward_step 到逐 token loss 的函数路线，至少写出五个函数或对象名。",
+      must: ["forward_step 调 model", "GPTModel.forward / _preprocess", "self.decoder 即 TransformerBlock", "TransformerLayer.forward 的 attention 再 MLP", "_postprocess 的 output layer", "compute_language_model_loss", "脚本 loss_func 用 mask 聚合"],
+      how: "从调用者向下写，不从 Transformer 论文结构倒推。",
+      trap: "把 pretrain_gpt.loss_func 写成 output layer。它接收模型已算出的逐 token loss。",
+      why: "建立模型内部与训练脚本之间的接口边界。" },
+    { level: "推导", kind: "socratic", title: "Dense 与 MoE 在哪里分叉",
+      layers: [
+        { q: "TransformerLayer.forward 在 attention 后调用哪个内部方法？", a: "_forward_mlp。" },
+        { q: "这个位置放普通 MLP 还是 MoE，由 forward 里的 if 决定，还是由 spec 决定？", a: "由 layer spec / MLP module spec 决定。gpt_layer_specs.py 分别构造 dense 与 MoE module spec。" },
+        { q: "进入 MoELayer 后，源码文档列出的四步是什么？", a: "Routing & preprocessing、Dispatch、Expert computation、Combine。" }
+      ],
+      must: ["_forward_mlp", "spec 决定 dense/MoE", "路由、发送、expert 计算、合并"],
+      how: "先找到共同调用点，再向构造期找差异，而不是在 forward 里找模型类型开关。",
+      trap: "认为所有 token 都在每个 expert 上算一遍。源码先 route，再 dispatch 到被选 expert。",
+      why: "理解 MoE 是 MLP 位置的一种模块实现，而不是另一条训练循环。" },
+    { level: "综合", kind: "feynman", title: "labels 为空与不为空",
+      ask: "根据 GPTModel._postprocess，说明 labels=None 和 labels 不为空时返回值有什么不同；推理模式为什么还要求 gather TP logits？",
+      must: ["labels=None 返回转置后的 logits", "有 labels 调 compute_language_model_loss 返回 loss", "inference mode 断言 runtime_gather_output，推理需要完整 TP logits"],
+      how: "只沿 _postprocess 的两个分支作答，不把采样器逻辑混进来。",
+      trap: "说训练 forward 总是返回 logits 给脚本算 cross entropy。代码在 labels 存在时已在模型内部算 language model loss。",
+      why: "解释同一个模型为何能服务训练与推理入口。" }
+  ],
+  checkpoint: [
+    { level: "入门", kind: "feynman", title: "四层 checkpoint",
+      ask: "用四层结构解释一次 distributed checkpoint：谁触发、谁组合训练状态、谁提供 shard、谁负责序列化。",
+      must: ["training loop / save_checkpoint_and_time 触发", "training/checkpointing.py save_checkpoint 组合状态与选格式", "model.sharded_state_dict 提供 shard 模板", "core/dist_checkpointing/serialization.save 写出"],
+      how: "每层只写一个职责和一个函数，避免把所有内容叫 save_checkpoint。",
+      trap: "说每个 rank 先 all-gather 完整模型再 torch.save。该 distributed 路径使用 sharded state dict。",
+      why: "大型模型 checkpoint 的关键就是不把完整状态集中到一张卡。" },
+    { level: "推导", kind: "socratic", title: "训练 checkpoint 与 rollout 权重同步是不是一回事",
+      layers: [
+        { q: "Megatron 训练 checkpoint 的 Core 序列化入口在哪？", a: "megatron/core/dist_checkpointing/serialization.py 的 save/load。" },
+        { q: "verl 把 actor 权重交给 rollout 的抽象在哪？", a: "verl/checkpoint_engine/base.py 的 CheckpointEngine / CheckpointEngineManager。" },
+        { q: "两者都出现 checkpoint 一词，能否互换？", a: "不能。前者保存可恢复训练的模型、优化器、scheduler 等状态；后者把当前训练权重传给在线推理副本。" }
+      ],
+      must: ["Core dist checkpoint 路径", "verl CheckpointEngine 路径", "可恢复训练状态与在线权重同步的目的不同"],
+      how: "用目的和携带状态区分，不用名字区分。",
+      trap: "认为 sync trainer 的 update_weights 会自动保存 optimizer state。",
+      why: "这是两个仓库中最容易因同名术语混淆的边界。" },
+    { level: "综合", kind: "feynman", title: "推理与 post-training 的入口区别",
+      ask: "分别说明 core/inference 与 megatron/post_training 从训练主线哪里分出去。每条写一个代码锚点。",
+      must: ["inference 用 inference engine/context，GPTModel._postprocess 在 inference mode 返回/收集 logits", "post_training 通过 pretrain_gpt.py 的可选 ModelOpt import、参数、model/loss builder 插入"],
+      how: "一个从模型运行模式分叉，一个从入口脚本的可选插件分叉。",
+      trap: "把 post-training 等同于 verl。Megatron 自己也有 ModelOpt post-training；verl 是另一个仓库的 RL 编排。",
+      why: "补全 README Project Structure 中 inference 与 post_training 两个目录。" }
+  ],
+  "verl-roles": [
+    { level: "入门", kind: "feynman", title: "角色不等于后端",
+      ask: "任选 actor、critic、rollout 三个角色，各写职责；再任选 FSDP、Megatron、vLLM 三个后端，说明它们为什么不在同一分类轴上。",
+      must: ["actor 更新策略", "critic 预测并训练 value", "rollout 生成轨迹", "FSDP/Megatron 是训练实现", "vLLM 是 rollout 推理实现"],
+      how: "先按算法职责分角色，再按计算实现分后端。",
+      trap: "把 Megatron 写成角色，或把 rollout 写成后端。",
+      why: "配置树的 actor_rollout_ref 与 model_engine 两组字段只有这样才不会混。" },
+    { level: "推导", kind: "socratic", title: "一次 driver 调用怎样到多个 worker",
+      layers: [
+        { q: "@register 把哪三类元数据写到方法上？", a: "dispatch_mode、execute_mode、blocking（实现还处理 materialize_futures）。" },
+        { q: "谁在初始化时读这些元数据？", a: "WorkerGroup._bind_worker_method。" },
+        { q: "ResourcePool 在这件事里负责拆 batch 吗？", a: "不负责。ResourcePool 负责资源与进程放置；dispatch/collect 函数负责一次逻辑调用的拆分与收集。" }
+      ],
+      must: ["register 元数据", "_bind_worker_method", "ResourcePool 管放置，dispatch 管拆收"],
+      how: "把放置、调用绑定、数据拆分三个动作分别找对象。",
+      trap: "把 Ray WorkerGroup 当作 Megatron process group。前者是 RPC 编排，后者是集合通信域。",
+      why: "解释 single_controller 为什么能保持 driver 代码像单进程调用。" },
+    { level: "综合", kind: "feynman", title: "model_engine=dp 为什么实际是 FSDP",
+      ask: "沿 Hydra defaults 解释 model_engine=dp 如何选择 actor 配置，并用哪个字段证明最后后端是 FSDP。",
+      must: ["ppo_trainer.yaml 默认 model_engine: dp", "actor 配置插值为 dp_actor", "dp_actor.yaml 的 strategy: fsdp", "EngineRegistry 按 engine_config.strategy 创建"],
+      how: "从组合键一路追到 EngineRegistry 真正读取的 strategy。",
+      trap: "根据 dp 这个目录名断言使用 torch.nn.DataParallel。",
+      why: "训练从配置名追到运行类，避免被别名误导。" }
+  ],
+  "verl-data": [
+    { level: "入门", kind: "feynman", title: "一个 uid 的一生",
+      ask: "从 RLHFDataset 取出 raw_prompt 后，复述 uid、prompt tag、trajectory key 分别何时产生、长什么样。",
+      must: ["_fetch_one_gen_batch 为每条 prompt 生成 UUID uid", "_submit_batch_to_rollout 用 uid 登记 pending prompt", "_run_prompt 改 running/finished/failure", "轨迹键为 uid_session_id_index"],
+      how: "把 prompt 组与具体轨迹分两行写。",
+      trap: "认为一个 uid 只对应一个 response。rollout.n 可以为同一 prompt 启多个 session。",
+      why: "ReplayBuffer 的组采样与失败处理依赖这两个层次。" },
+    { level: "推导", kind: "socratic", title: "奖励究竟在哪一步算",
+      layers: [
+        { q: "若 reward_loop_worker_handles 存在，谁算 reward？", a: "AgentLoopWorker._compute_score 在生成时远程调用 reward worker。" },
+        { q: "若 handles 不存在，_step_once 第 2 步做什么？", a: "_compute_reward_colocate 从 TQ 拉字段，构造 DataProto，调用 compute_rm_score 并写回 rm_scores。" },
+        { q: "所以能否只看九步表就断言所有 reward 都在第 2 步算？", a: "不能。第 2 步是 colocated reward 路径；独立 reward worker 路径在 AgentLoop 生成阶段已算。" }
+      ],
+      must: ["流式 reward 路径", "colocate reward 路径", "两者由 handles 是否存在分支"],
+      how: "先读条件，再读两个函数，不按计时器名称猜。",
+      trap: "把规则奖励与模型奖励一律放在 trainer 第 2 步。",
+      why: "解释 DAPO 为何要求采样时就能得到过滤指标。" },
+    { level: "综合", kind: "feynman", title: "字段怎样长出来",
+      ask: "选择 old_log_probs、ref_log_prob、values、advantages 四个字段，逐个说明哪个函数写回 TQ，以及下一步为何需要它。",
+      must: ["_compute_old_log_prob 写 old_log_probs，作为 PPO 旧策略锚点", "_compute_ref_log_prob 写 ref_log_prob，供 KL/诊断", "_compute_values 写 values，供 GAE/critic", "_compute_advantage 读取前述字段与 reward，写 advantages/returns 给更新"],
+      how: "用「生产者 → 字段 → 消费者」三列作答。",
+      trap: "认为 AgentLoop 一次生成所有训练字段。它主要产生 response、mask、rollout logprob 与可选 reward；训练侧补其余字段。",
+      why: "这是端到端数据流的最小可检验版本。" }
+  ],
+  roadmap: [
+    { level: "综合", kind: "feynman", title: "给自己设计一次源码走读",
+      ask: "从九阶段路线里选连续三步，写出你会打开的文件、要回答的问题、停止条件。停止条件必须是能用自己的话解释一条调用链，而不是「读完文件」。",
+      must: ["三个阶段顺序符合依赖", "每步至少一个具体文件/函数", "问题可由源码回答", "停止条件是可复述的调用链或数据字段流"],
+      how: "用「我要解释 X，因此打开 Y，直到能画出 Z」的格式。",
+      trap: "计划从 transformer_layer.py 第一行读到最后一行。没有问题驱动的逐行阅读很难形成主脉络。",
+      why: "把本页从静态说明变成可以重复使用的学习方法。" }
+  ]
+};
+
+function pNode(text) {
+  const node = document.createElement("p");
+  node.textContent = text;
+  return node;
+}
+
+function renderDrill(item, idx, chapter) {
+  const box = document.createElement("article");
+  box.className = "q";
+  const head = document.createElement("p");
+  head.innerHTML = '<span class="tag">' + (item.kind === "feynman" ? "复述" : "追问") + "</span> " + item.level + " · " + item.title;
+  box.appendChild(head);
+  const noteId = chapter + "-" + idx;
+  if (item.kind === "feynman") {
+    box.appendChild(pNode(item.ask));
+    const area = document.createElement("textarea");
+    area.dataset.note = noteId;
+    area.id = "note-" + noteId;
+    area.name = "note-" + noteId;
+    area.setAttribute("aria-label", item.title + "作答");
+    area.placeholder = "先写在这里。写完再打开参考。";
+    box.appendChild(area);
+  } else {
+    const intro = pNode("一次只看一问。写下你的答案后，再打开下一层。");
+    box.appendChild(intro);
+    const area = document.createElement("textarea");
+    area.dataset.note = noteId;
+    area.id = "note-" + noteId;
+    area.name = "note-" + noteId;
+    area.setAttribute("aria-label", item.title + "作答");
+    area.placeholder = "把每一问的答案按 1、2、3 写在这里。";
+    box.appendChild(area);
+    item.layers.forEach((layer, li) => {
+      const block = document.createElement("div");
+      block.className = "layer";
+      if (li > 0) block.hidden = true;
+      const q = document.createElement("p");
+      q.textContent = "第 " + (li + 1) + " 问：" + layer.q;
+      block.appendChild(q);
+      if (li < item.layers.length - 1) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ghost";
+        btn.textContent = "我先答了，看下一问";
+        btn.addEventListener("click", () => {
+          const next = block.nextElementSibling;
+          if (next && next.classList.contains("layer")) next.hidden = false;
+          btn.disabled = true;
+        });
+        block.appendChild(btn);
+      }
+      box.appendChild(block);
+    });
+  }
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = "参考答案与说明";
+  details.appendChild(summary);
+  const ans = document.createElement("div");
+  ans.className = "answer";
+  if (item.kind === "socratic") {
+    item.layers.forEach((layer, li) => {
+      ans.appendChild(pNode("第 " + (li + 1) + " 问的参考：" + layer.a));
+    });
+  } else {
+    ans.appendChild(
+      pNode("参考作答（一种可接受的表述）：" + (item.must || []).join("；") + "。")
+    );
+  }
+  const expected = item.must || (item.layers ? item.layers.map(layer => layer.a) : []);
+  const gap = document.createElement("div");
+  gap.className = "gap";
+  gap.appendChild(pNode("缺口检查：你的复述里应能找到这些点。缺一句，就回到正文出处，不要把本段再抄一遍。"));
+  expected.forEach(bit => {
+    const line = document.createElement("p");
+    line.textContent = "· " + bit;
+    gap.appendChild(line);
+  });
+  ans.appendChild(gap);
+  ans.appendChild(pNode("思路：" + item.how));
+  ans.appendChild(pNode("常见误区：" + item.trap));
+  ans.appendChild(pNode("这题巩固什么：" + item.why));
+  details.appendChild(ans);
+  box.appendChild(details);
+  return box;
+}
+
+function renderAllDrills() {
+  document.querySelectorAll(".drill-host").forEach(host => {
+    const items = DRILLS[host.dataset.drills];
+    if (!items) return;
+    const wrap = document.createElement("div");
+    wrap.className = "drill";
+    const title = document.createElement("h3");
+    title.textContent = "习题";
+    wrap.appendChild(title);
+    wrap.appendChild(pNode("先写。参考答案默认折起。追问题在你按下按钮前不显示下一问。"));
+    items.forEach((item, idx) => wrap.appendChild(renderDrill(item, idx, host.dataset.drills)));
+    host.appendChild(wrap);
+  });
+  const notes = JSON.parse(localStorage.getItem("mcore-verl-notes-v1") || "{}");
+  document.querySelectorAll("textarea[data-note]").forEach(area => {
+    if (notes[area.dataset.note]) area.value = notes[area.dataset.note];
+    area.addEventListener("input", () => {
+      notes[area.dataset.note] = area.value;
+      localStorage.setItem("mcore-verl-notes-v1", JSON.stringify(notes));
+    });
+  });
+}
+renderAllDrills();
+
+const KEY = "mcore-verl-guide-v1";
+const saved = new Set(JSON.parse(localStorage.getItem(KEY) || "[]"));
+const box = document.getElementById("checks");
+checks.forEach(item => {
+  const id = item[0];
+  const label = el('<label><input type="checkbox"><span></span></label>');
+  label.querySelector("input").checked = saved.has(id);
+  label.querySelector("span").innerHTML = item[1] + '<br><span class="src">' + item[2] + "</span>";
+  label.querySelector("input").addEventListener("change", (e) => {
+    if (e.target.checked) saved.add(id); else saved.delete(id);
+    localStorage.setItem(KEY, JSON.stringify([...saved]));
+  });
+  box.appendChild(label);
+});
+document.getElementById("reset-checks").addEventListener("click", () => {
+  localStorage.removeItem(KEY);
+  box.querySelectorAll("input").forEach(n => { n.checked = false; });
+  saved.clear();
+});
+document.getElementById("reset-notes").addEventListener("click", () => {
+  localStorage.removeItem("mcore-verl-notes-v1");
+  document.querySelectorAll("textarea[data-note]").forEach(area => { area.value = ""; });
+});
+</script>
+</body>
+</html>
